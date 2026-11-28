@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.48.0"
+VERSION = "0.49.0"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -1454,19 +1454,43 @@ class RobotCheck(Stop):
 
 
 def attach_bytes_meter(page, meter):
-    """Sums the encoded (over-the-wire) bytes for this session via CDP, for the proxy-data gauge. Best-effort;
-    if anything about the CDP hookup fails the session still runs, the meter just stays at 0."""
+    """Sums the encoded (over-the-wire) bytes for this session via CDP, for the proxy-data gauge. Also
+    counts image/media/font requests that were BLOCKED vs. still LOADED (and the bytes they pulled), so
+    we can tell whether the heavy-asset block is actually working instead of guessing. Best-effort; if
+    anything about the CDP hookup fails the session still runs, the meter just stays at 0."""
     try:
         cdp = page.context.new_cdp_session(page)
         cdp.send("Network.enable")
 
-        def on_finished(evt):
+        heavy = ("Image", "Media", "Font")
+        kinds = {}
+
+        def on_response(evt):
             try:
-                meter["bytes"] += int(evt.get("encodedDataLength") or 0)
+                kinds[evt.get("requestId")] = evt.get("type")
             except Exception:
                 pass
 
+        def on_finished(evt):
+            try:
+                n = int(evt.get("encodedDataLength") or 0)
+                meter["bytes"] += n
+                if kinds.pop(evt.get("requestId"), None) in heavy:
+                    meter["img_loaded"] = meter.get("img_loaded", 0) + 1
+                    meter["img_bytes"] = meter.get("img_bytes", 0) + n
+            except Exception:
+                pass
+
+        def on_failed(evt):
+            try:
+                if evt.get("type") in heavy and evt.get("blockedReason"):
+                    meter["img_blocked"] = meter.get("img_blocked", 0) + 1
+            except Exception:
+                pass
+
+        cdp.on("Network.responseReceived", on_response)
         cdp.on("Network.loadingFinished", on_finished)
+        cdp.on("Network.loadingFailed", on_failed)
     except Exception:
         pass
 
@@ -1582,6 +1606,12 @@ def run_in_account_browser(label, note, work, reason="", summary=None):
                 kameleo("POST", "/profiles/" + profile_id + "/stop", {})
             except Exception as failure:
                 log("could not stop the profile cleanly: " + str(failure)[:200])
+        # Block check: did the heavy-asset block actually stop images/media/fonts this session?
+        blocked = int(data_meter.get("img_blocked") or 0)
+        loaded = int(data_meter.get("img_loaded") or 0)
+        img_mb = round((int(data_meter.get("img_bytes") or 0)) / 1e6, 1)
+        log("block check: " + str(blocked) + " heavy assets blocked, " + str(loaded)
+            + " loaded (" + str(img_mb) + " MB of images/media/fonts still pulled)")
         # One line in the account's access log: when, why, and how it went.
         try:
             fine, outcome = (False, error) if error else (True, "done")
@@ -1589,7 +1619,8 @@ def run_in_account_browser(label, note, work, reason="", summary=None):
                 fine, outcome = summary(result, error)
             call("/api/worker/v1/accounts/access", {"account": label, "reason": reason or "session", "ok": bool(fine),
                  "result": str(outcome or "")[:600], "exit_ip": exit_ip, "seconds": int(time.time() - opened_at),
-                 "bytes": int(data_meter.get("bytes") or 0)})
+                 "bytes": int(data_meter.get("bytes") or 0),
+                 "img_blocked": blocked, "img_loaded": loaded, "img_bytes": int(data_meter.get("img_bytes") or 0)})
         except Exception as failure:
             log("could not write the access log: " + str(failure)[:200])
     return result, error, shot, exit_ip
