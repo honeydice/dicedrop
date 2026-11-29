@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.49.0"
+VERSION = "0.50.0"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -2895,6 +2895,13 @@ def place_order(page, label=""):
         button = first_visible(page, "#placeOrder, input[name='placeYourOrder1']")
     if button is None:
         raise Stop("Could not find Amazon's Place your order button. Nothing was ordered." + describe(page))
+    # Last chance to honour an operator Cancel: one fresh progress ping (which reads the server's cancel
+    # flag) the instant before the click. After button.click() the order is placed and cannot be unbought.
+    pinger = current_job.get("progress")
+    if pinger:
+        pinger(note="final check before placing")
+    if current_job.get("cancel"):
+        raise Stop("Cancelled by the operator at the final step — not placed. Nothing was ordered.")
     current_job["place_clicked"] = True
     button.click()
 
@@ -5485,9 +5492,18 @@ def cart_only_job(job):
 
     def progress(**fields):
         try:
-            call("/api/worker/v1/orders/" + order_id + "/progress", fields)
+            resp = call("/api/worker/v1/orders/" + order_id + "/progress", fields)
+            # The server returns the order's live cancel flag on every mid-run ping. When the operator
+            # presses Cancel in DiceOps, the next ping sees it and the run aborts before placing.
+            if isinstance(resp, dict) and resp.get("cancel") and not fields.get("done"):
+                current_job["cancel"] = True
         except Exception as failure:
             log("could not report on order " + job.get("order_number", "") + ": " + str(failure))
+
+    def stop_if_cancelled(where):
+        # Operator pressed Cancel in DiceOps. Abort the run now — safe at any point up to the buy click.
+        if current_job.get("cancel"):
+            raise Stop("Cancelled by the operator — stopped before placing (" + where + "). Nothing was ordered.")
 
     def trail(text):
         # A plain-English line on the order's "?" session trail — what the worker saw and why, without
@@ -5502,6 +5518,7 @@ def cart_only_job(job):
         current_job["progress"] = progress
         current_job["whole_page"] = True
         current_job["place_clicked"] = False
+        current_job["cancel"] = False
         current_job["duplicate_confirmed"] = False
         current_job["recorded_done"] = False
         current_job["placed_id"] = ""
@@ -5524,6 +5541,7 @@ def cart_only_job(job):
             clear_cart(page, label, secrets)
             stage[0] = "adding the item to the cart"
             progress(note="adding the item to the cart")
+            stop_if_cancelled("adding to cart")
             add_to_cart(page, order)
             stage[0] = "opening checkout"
             progress(note="opening checkout")
@@ -5557,6 +5575,7 @@ def cart_only_job(job):
             wait_for_checkout(page)
             stage[0] = "adding the buyer's address at checkout"
             progress(note="adding the buyer's address")
+            stop_if_cancelled("checkout")
             add_address_at_checkout(page, ship)
             # A $35+ order ships free on the slower speed, but checkout can default to a paid faster
             # speed (notably on non-Prime accounts). Switch to the free delivery option to avoid the fee.
@@ -5580,6 +5599,7 @@ def cart_only_job(job):
                     raise Stop("Could not read the order total at checkout, so the order was not placed." + describe(page))
                 stage[0] = "placing the order"
                 progress(note="placing the order · total $" + format(totals["total"], ".2f"))
+                stop_if_cancelled("final review")
                 if decline_prime(page):
                     progress(note="declined the Prime offer")
                     settle(page)
