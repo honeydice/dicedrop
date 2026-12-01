@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.50.0"
+VERSION = "0.51.0"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -4030,6 +4030,92 @@ def tracking_job(job):
         job_lock.release()
 
 
+# Phrases Amazon shows once a return is finished: the parcel is back and the money is refunded. These are the
+# strong, unambiguous ones only — "refund of $X will be issued once we receive it" must NOT count as done.
+RETURN_DONE_WORDS = ["refund issued", "refund was issued", "we've issued a refund", "we have issued a refund",
+                     "you were refunded", "refunded on", "refund complete", "return received",
+                     "we've received your return", "we have received your return", "return complete",
+                     "your return is complete", "item received"]
+
+
+def read_return(page, order):
+    """Opens one order's own details page and reads whether its return is finished. Returns
+    ("completed" | "in_progress", picture, a short sample of the words seen)."""
+    number = order["amazon_order_id"]
+    words = ""
+    try:
+        page.goto(ORDER_DETAILS + number, wait_until="domcontentloaded", timeout=90000)
+        settle(page)
+        if order_page_ok(page, number):
+            words = page_words(page, 7000)
+    except Stop:
+        raise
+    except Exception:
+        words = ""
+    if not words:
+        # The deep link did not show the order; walk Your Orders like a person and read what opens.
+        try:
+            kind, card_words = open_order(page, number, tries=3, wait=6.0)
+            words = (card_words or "") + " " + page_words(page, 7000)
+        except Stop:
+            raise
+        except Exception:
+            words = ""
+    low = " ".join((words or "").lower().split())
+    done = any(phrase in low for phrase in RETURN_DONE_WORDS)
+    try:
+        shot = picture(page, card_only=False)
+    except Exception:
+        shot = ""
+    return ("completed" if done else "in_progress"), shot, low[:300]
+
+
+def return_job(job):
+    """Looks at each of an account's in-progress returns on Amazon and, when Amazon shows the return received
+    or the refund issued, reports it done. DiceDrop then tells DiceOps the order has been returned. This job
+    never clicks anything that changes an order; it only reads."""
+    label = job.get("account_label") or ""
+    orders = job.get("orders") or []
+    problem = ""
+    try:
+        current_job["text"] = "checking returns on " + label
+
+        def work(page, secrets, stage):
+            stage[0] = "signing in on Amazon"
+            state, reason = amazon_sign_in(page, label, secrets)
+            if state != "signed_in":
+                report(label, session_state=state, error=reason, note="sign-in did not finish")
+                raise Stop("Amazon sign-in did not finish. " + reason)
+            report(label, session_state="signed_in", error="")
+            done = 0
+            for order in orders:
+                stage[0] = "checking the return on " + str(order.get("order_number"))
+                try:
+                    order["_label"] = label
+                    look_around(page, 1, 3)
+                    rstate, shot, sample = read_return(page, order)
+                    reply = call("/api/worker/v1/orders/" + order["id"] + "/return",
+                                 {"state": rstate, "screenshot": shot if rstate == "completed" else "", "sample": sample})
+                    log("return " + str(order.get("order_number")) + ": " + rstate)
+                    done += 1 if reply.get("completed") else 0
+                except Stop:
+                    raise
+                except Exception as failure:
+                    log("could not check the return on " + str(order.get("order_number")) + ": " + str(failure)[:200])
+                pause(2.0, 4.0)
+            return done
+
+        _, problem, _, _ = run_in_account_browser(
+            label, lambda text: None, work, reason="return check",
+            summary=lambda r, e: (False, e) if e else (True, "checked " + str(len(orders)) + " return" + ("" if len(orders) == 1 else "s") + " · " + str(r or 0) + " completed"))
+    except Exception as failure:
+        problem = "The return check could not run: " + str(failure)[:200]
+    finally:
+        ship_log("job", "return check " + label)
+        current_job["text"] = ""
+        job_lock.release()
+
+
 WARM_SEARCHES = ["desk lamp", "phone charger", "water bottle", "notebook", "kitchen towels", "led light bulbs", "storage bins", "coffee mug",
                  "running socks", "usb c cable", "dog toys", "throw pillow", "bluetooth speaker", "garden hose", "tool set", "backpack",
                  "wall clock", "shower curtain", "hand soap", "air fryer", "picture frames", "board games", "yoga mat", "office chair"]
@@ -5815,6 +5901,13 @@ def main():
                     if job_lock.acquire(blocking=False):
                         log("order check due for " + label + " (" + str(len(job["orders"])) + " open)")
                         start_job(tracking_job, job, label)
+                for job in reply.get("return_jobs", []):
+                    label = job.get("account_label") or ""
+                    if not job.get("orders") or not label or label in busy_accounts:
+                        continue
+                    if job_lock.acquire(blocking=False):
+                        log("return check due for " + label + " (" + str(len(job["orders"])) + " open)")
+                        start_job(return_job, job, label)
                 # Warm-up browsing comes last: orders and order checks always go first.
                 for job in reply.get("warmup_jobs", []):
                     label = job.get("account_label") or ""

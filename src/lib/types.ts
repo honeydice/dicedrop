@@ -51,6 +51,11 @@ export interface OpsOrder {
   tracking_number: string | null;
   carrier: string | null;
   issue_reason: string | null;
+  /** Return tracking: null = no return, 'in_progress' = return opened/label made, 'completed' = received/refunded. */
+  return_state?: 'in_progress' | 'completed' | null;
+  return_opened_at?: string | null;
+  return_completed_at?: string | null;
+  return_note?: string | null;
   created_at: string;
   updated_at: string;
   claimed_at: string | null;

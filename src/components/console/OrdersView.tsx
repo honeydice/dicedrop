@@ -188,6 +188,20 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
     }
   };
 
+  const returnAct = async (order: OpsOrder, action: 'open' | 'complete' | 'clear') => {
+    setBusy(order.id);
+    setError('');
+    try {
+      const { error: rpcError } = await supabase.rpc('dd_ops_order_return', { p_order: order.id, p_action: action });
+      if (rpcError) setError(rpcError.message);
+      await refresh();
+    } catch {
+      setError('That did not go through. Try again.');
+    } finally {
+      setBusy('');
+    }
+  };
+
   const pendingTotal = Number(data.pending_cogs) + Number(data.pending_tax);
   const clientName = data.clients.find((c) => c.id === client)?.name;
 
@@ -434,6 +448,8 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                   {o.quantity > 1 ? ` ×${o.quantity}` : ''}
                   {o.stuck ? <span className="ml-2 text-warn">· stuck</span> : null}
                   {o.cancel_requested ? <span className="ml-2 text-warn">· cancel requested</span> : null}
+                  {o.return_state === 'in_progress' ? <span className="ml-2 text-warn">· return in progress</span> : null}
+                  {o.return_state === 'completed' ? <span className="ml-2" style={{ color: '#4ade80' }}>· return completed</span> : null}
                 </span>
                 <span
                   className="hidden w-[240px] shrink-0 truncate text-[12px] font-semibold md:block"
@@ -587,6 +603,38 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                         {a === 'cancel' && confirmCancel === o.id ? 'already bought · click again to cancel' : a}
                       </button>
                     ))}
+                    {!o.return_state ? (
+                      <button
+                        type="button"
+                        disabled={busy === o.id || !o.amazon_order_id}
+                        title="Mark this order as having a return in progress. DiceDrop will watch Amazon and complete it when the return is received, and tell DiceOps."
+                        onClick={() => void returnAct(o, 'open')}
+                        className="min-h-[44px] rounded-lg border border-edge bg-raised px-4 font-mono text-[13px] text-fg disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        return
+                      </button>
+                    ) : o.return_state === 'in_progress' ? (
+                      <>
+                        <button
+                          type="button"
+                          disabled={busy === o.id}
+                          title="Mark the return as received/refunded now (normally DiceDrop does this automatically)."
+                          onClick={() => void returnAct(o, 'complete')}
+                          className="min-h-[44px] rounded-lg border border-edge bg-raised px-4 font-mono text-[13px] text-fg disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          return done
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy === o.id}
+                          title="Cancel the return tracking (clears the return flag)."
+                          onClick={() => void returnAct(o, 'clear')}
+                          className="min-h-[44px] rounded-lg border border-edge bg-raised px-4 font-mono text-[13px] text-muted disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          ✕
+                        </button>
+                      </>
+                    ) : null}
                     <button
                       type="button"
                       disabled={busy === o.id}
