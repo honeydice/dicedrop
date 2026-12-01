@@ -418,18 +418,21 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                 className="flex min-h-[38px] w-full flex-wrap items-center gap-x-3 gap-y-1 bg-transparent px-3 py-2 text-left font-mono text-xs hover:bg-raised/60 sm:flex-nowrap sm:px-4 sm:py-1.5"
               >
                 <span className="w-[84px] shrink-0 truncate text-accent">{o.dd_number}</span>
-                <span className="w-[78px] shrink-0 rounded px-1.5 py-[3px] text-center text-[11px] font-semibold uppercase tracking-wide sm:w-[82px] sm:px-2" style={needsHelp(o) ? { background: '#f59e0b', color: '#1c1917' } : { background: pill.bg, color: pill.fg }}>
-                  {needsHelp(o) ? 'help' : o.status}
+                <span
+                  className="w-[78px] shrink-0 rounded px-1.5 py-[3px] text-center text-[11px] font-semibold uppercase tracking-wide sm:w-[82px] sm:px-2"
+                  title={o.return_state === 'in_progress' ? 'Return in progress — DiceDrop is watching Amazon' : o.return_state === 'completed' ? 'Return received / refunded' : undefined}
+                  style={
+                    needsHelp(o)
+                      ? { background: '#f59e0b', color: '#1c1917' }
+                      : o.return_state === 'in_progress'
+                        ? { background: '#f59e0b', color: '#1c1917' }
+                        : o.return_state === 'completed'
+                          ? { background: 'rgba(74,222,128,0.18)', color: '#4ade80' }
+                          : { background: pill.bg, color: pill.fg }
+                  }
+                >
+                  {needsHelp(o) ? 'help' : o.return_state === 'in_progress' ? 'return' : o.return_state === 'completed' ? 'returned' : o.status}
                 </span>
-                {o.return_state ? (
-                  <span
-                    className="w-[64px] shrink-0 rounded px-1.5 py-[3px] text-center text-[11px] font-semibold uppercase tracking-wide"
-                    title={o.return_state === 'completed' ? 'Return received / refunded' : 'Return in progress — DiceDrop is watching Amazon'}
-                    style={o.return_state === 'completed' ? { background: 'rgba(74,222,128,0.18)', color: '#4ade80' } : { background: '#f59e0b', color: '#1c1917' }}
-                  >
-                    {o.return_state === 'completed' ? 'returned' : 'return'}
-                  </span>
-                ) : null}
                 <span className="w-[42px] shrink-0 tabular-nums text-muted" title={now ? new Date(o.updated_at).toLocaleString() : undefined}>
                   {now ? new Date(o.updated_at).toLocaleDateString(undefined, { month: 'numeric', day: 'numeric' }) : ' '}
                 </span>
@@ -457,8 +460,6 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                   {o.quantity > 1 ? ` ×${o.quantity}` : ''}
                   {o.stuck ? <span className="ml-2 text-warn">· stuck</span> : null}
                   {o.cancel_requested ? <span className="ml-2 text-warn">· cancel requested</span> : null}
-                  {o.return_state === 'in_progress' ? <span className="ml-2 text-warn">· return in progress</span> : null}
-                  {o.return_state === 'completed' ? <span className="ml-2" style={{ color: '#4ade80' }}>· return completed</span> : null}
                 </span>
                 <span
                   className="hidden w-[240px] shrink-0 truncate text-[12px] font-semibold md:block"
