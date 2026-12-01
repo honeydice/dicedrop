@@ -977,6 +977,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
         const stats = [...live].sort((a, b) => Number(b.spent_total) - Number(a.spent_total));
         const totalOrders = live.reduce((s, a) => s + Number(a.orders_total), 0);
         const totalSpent = live.reduce((s, a) => s + Number(a.spent_total), 0);
+        const totalReturns = live.reduce((s, a) => s + Number(a.returns_total ?? 0), 0);
         return (
           <div className="mt-5 rounded-xl border border-line bg-panel">
             <button
@@ -1000,6 +1001,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                         <th className="px-3 py-2 text-right font-medium">avg orders/day</th>
                         <th className="px-3 py-2 text-right font-medium">total orders</th>
                         <th className="px-3 py-2 text-right font-medium">total spent</th>
+                        <th className="px-3 py-2 text-right font-medium">returns</th>
                         <th className="px-3 py-2 text-right font-medium">added</th>
                       </tr>
                     </thead>
@@ -1012,6 +1014,14 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                             <td className="px-3 py-2 text-right text-fg">{avgPerDay(a).toFixed(1)}</td>
                             <td className="px-3 py-2 text-right text-fg">{a.orders_total}</td>
                             <td className="px-3 py-2 text-right text-fg">{money(Number(a.spent_total))}</td>
+                            <td className="px-3 py-2 text-right text-fg">
+                              {Number(a.returns_total ?? 0) === 0 ? <span className="text-muted">0</span> : (
+                                <>
+                                  {a.returns_total}
+                                  {Number(a.returns_open ?? 0) > 0 ? <span className="text-warn"> · {a.returns_open} open</span> : null}
+                                </>
+                              )}
+                            </td>
                             <td className="px-3 py-2 text-right text-muted">
                               {a.warmup_started_at ? new Date(a.warmup_started_at).toLocaleDateString() : '—'}
                               {d !== null ? ` · ${d}d` : ''}
@@ -1026,6 +1036,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                         <td className="px-3 py-2" />
                         <td className="px-3 py-2 text-right text-fg">{totalOrders}</td>
                         <td className="px-3 py-2 text-right text-fg">{money(totalSpent)}</td>
+                        <td className="px-3 py-2 text-right text-fg">{totalReturns}</td>
                         <td className="px-3 py-2" />
                       </tr>
                     </tfoot>

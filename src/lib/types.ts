@@ -235,6 +235,10 @@ export interface OpsAccount {
   orders_total: number;
   /** All-time amount spent (sum of buy_cost) on this account. */
   spent_total: number;
+  /** All-time count of orders on this account that have a return (in progress or completed). */
+  returns_total: number;
+  /** Count of returns on this account still in progress. */
+  returns_open: number;
   open_issues: number;
   current_order: string | null;
   totp_enabled: boolean;
