@@ -421,6 +421,15 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                 <span className="w-[78px] shrink-0 rounded px-1.5 py-[3px] text-center text-[11px] font-semibold uppercase tracking-wide sm:w-[82px] sm:px-2" style={needsHelp(o) ? { background: '#f59e0b', color: '#1c1917' } : { background: pill.bg, color: pill.fg }}>
                   {needsHelp(o) ? 'help' : o.status}
                 </span>
+                {o.return_state ? (
+                  <span
+                    className="w-[64px] shrink-0 rounded px-1.5 py-[3px] text-center text-[11px] font-semibold uppercase tracking-wide"
+                    title={o.return_state === 'completed' ? 'Return received / refunded' : 'Return in progress — DiceDrop is watching Amazon'}
+                    style={o.return_state === 'completed' ? { background: 'rgba(74,222,128,0.18)', color: '#4ade80' } : { background: '#f59e0b', color: '#1c1917' }}
+                  >
+                    {o.return_state === 'completed' ? 'returned' : 'return'}
+                  </span>
+                ) : null}
                 <span className="w-[42px] shrink-0 tabular-nums text-muted" title={now ? new Date(o.updated_at).toLocaleString() : undefined}>
                   {now ? new Date(o.updated_at).toLocaleDateString(undefined, { month: 'numeric', day: 'numeric' }) : ' '}
                 </span>
@@ -453,10 +462,10 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                 </span>
                 <span
                   className="hidden w-[240px] shrink-0 truncate text-[12px] font-semibold md:block"
-                  style={{ color: needsHelp(o) ? '#f59e0b' : o.status === 'issue' ? '#ef4444' : look.fg }}
-                  title={[note, o.status === 'shipped' ? shipping : ''].filter(Boolean).join(' · ')}
+                  style={{ color: o.return_state === 'in_progress' ? '#f59e0b' : o.return_state === 'completed' ? '#4ade80' : needsHelp(o) ? '#f59e0b' : o.status === 'issue' ? '#ef4444' : look.fg }}
+                  title={[o.return_state === 'in_progress' ? 'Return in progress' : o.return_state === 'completed' ? 'Return completed' : note, o.status === 'shipped' ? shipping : ''].filter(Boolean).join(' · ')}
                 >
-                  {note}
+                  {o.return_state === 'in_progress' ? 'Return in progress' : o.return_state === 'completed' ? 'Return completed' : note}
                 </span>
                 <span className="hidden w-[96px] shrink-0 text-right tabular-nums text-muted lg:block">
                   cogs <span className="text-fg">{money(cogs)}</span>
