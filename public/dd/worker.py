@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.52.0"
+VERSION = "0.53.0"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -93,8 +93,11 @@ state_guard = threading.Lock()
 running_text = {}      # what each running job is doing, for the VPS page
 busy_accounts = set()  # an account is only ever open in one browser at a time
 started_orders = set() # an order run is only ever started once by this worker
+running_jobs = {}      # thread ident -> {label, started, closer, reaped}: live jobs, watched for hangs
 job_lock = Slots(1)
 ORDER_RESERVE = 1  # warm-up always leaves this many job slots free so a dispatched order never waits behind it
+MAX_JOB_SECONDS = 900  # a job still running after 15 min is treated as hung; its browser is force-closed to free the slot
+WATCHDOG_SECONDS = 30  # how often the watchdog looks for a hung job
 current_job = PerJob()
 install_guard = threading.Lock()
 stderr_guard = threading.Lock()
@@ -104,18 +107,62 @@ stderr_users = [0, None]
 def start_job(target, argument, label, order_id=""):
     """Runs one job on its own thread and frees its account when it ends, whatever happens."""
     def run():
+        ident = threading.get_ident()
+        with state_guard:
+            running_jobs[ident] = {"label": label, "started": time.time(), "closer": None, "reaped": False}
         try:
             target(argument)
         finally:
             with state_guard:
                 busy_accounts.discard(label)
-                running_text.pop(threading.get_ident(), None)
+                running_text.pop(ident, None)
+                running_jobs.pop(ident, None)
 
     with state_guard:
         busy_accounts.add(label)
         if order_id:
             started_orders.add(order_id)
     threading.Thread(target=run, daemon=True).start()
+
+
+def register_job_closer(closer):
+    """A running job registers how to force its own browser shut, so the watchdog can free the slot if it hangs."""
+    with state_guard:
+        info = running_jobs.get(threading.get_ident())
+        if info is not None:
+            info["closer"] = closer
+
+
+def watchdog():
+    """Frees a slot held by a hung job. A browser or network wait that never returns leaves a job thread stuck
+    holding its slot (and its account) forever — enough of those and a box jams. When a job has run past
+    MAX_JOB_SECONDS, force its browser profile shut: the stuck call then raises, the thread unwinds, and it
+    releases its own slot the normal way. Only the browser is touched here, so there is no double-release."""
+    while True:
+        try:
+            time.sleep(WATCHDOG_SECONDS)
+            now = time.time()
+            with state_guard:
+                stuck = [(ident, dict(info)) for ident, info in running_jobs.items()
+                         if not info.get("reaped") and now - info.get("started", now) > MAX_JOB_SECONDS]
+                for ident, _ in stuck:
+                    if ident in running_jobs:
+                        running_jobs[ident]["reaped"] = True
+            for ident, info in stuck:
+                mins = int((now - info.get("started", now)) / 60)
+                log("watchdog: job on " + str(info.get("label")) + " has run " + str(mins)
+                    + " min with no finish — forcing its browser shut to free the slot")
+                closer = info.get("closer")
+                if closer:
+                    try:
+                        closer()
+                    except Exception as failure:
+                        log("watchdog: could not close the browser for " + str(info.get("label")) + ": " + str(failure)[:160])
+        except Exception as failure:
+            try:
+                log("watchdog hiccup: " + str(failure)[:160])
+            except Exception:
+                pass
 
 
 recent_lines = []
@@ -1536,6 +1583,18 @@ def run_in_account_browser(label, note, work, reason="", summary=None):
             stage[0] = "creating the device identity"
             profile_id = ensure_profile(label, secrets)
         note("opening the browser")
+
+        # Tell the watchdog how to force this browser shut if the job hangs: stopping the profile kills the
+        # remote browser, so any stuck Playwright call raises and the thread unwinds and frees its slot.
+        def _force_close(_pid=profile_id, _engine=engine):
+            try:
+                if _engine == "multilogin":
+                    mlx_stop(_pid)
+                else:
+                    kameleo("POST", "/profiles/" + _pid + "/stop", {})
+            except Exception:
+                pass
+        register_job_closer(_force_close)
 
         humanize()
         human_state.on = True
@@ -5801,6 +5860,7 @@ def main():
         return 1
     log("DiceDrop worker " + VERSION + " starting on " + socket.gethostname())
     ship_log("started")
+    threading.Thread(target=watchdog, daemon=True).start()
     last_update_check = time.time()
     while True:
         try:
