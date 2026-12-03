@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.53.0"
+VERSION = "0.54.0"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -2935,8 +2935,15 @@ def place_order(page, label=""):
     try:
         history = page.context.new_page()
         history.goto(ACCOUNT_PAGE, wait_until="domcontentloaded", timeout=60000)
-        time.sleep(2)
-        known = order_numbers(history)
+        # Read the existing orders until the list stops growing, so a slow or partial render never drops an
+        # old order — if one is missed here it looks "new" after placing and gets grabbed as this order's number.
+        known = set()
+        for _ in range(6):
+            time.sleep(2)
+            seen = order_numbers(history)
+            if seen and seen == known:
+                break
+            known = known | seen
         page.bring_to_front()
     except Exception:
         history = None
@@ -2969,13 +2976,24 @@ def place_order(page, label=""):
             return ""
         try:
             history.reload(wait_until="domcontentloaded", timeout=45000)
-            time.sleep(1.5)
-            fresh = order_numbers(history) - known
+            # Let the list fully render before diffing, so the new order is read against a complete "before" set.
+            seen = set()
+            for _ in range(4):
+                time.sleep(1.5)
+                cur = order_numbers(history)
+                if cur and cur == seen:
+                    break
+                seen = seen | cur
+            fresh = seen - known
         except Exception:
             return ""
         # The number in the checkout address is Amazon's purchase id, not the order number: never use it.
         fresh.discard(expected)
         if not fresh:
+            return ""
+        # Exactly one genuinely-new order is the normal case. If more than one appears (a stale/partial "before"
+        # read), don't guess — leave it for re-link rather than risk grabbing an old order's number.
+        if len(fresh) > 1:
             return ""
         return sorted(fresh)[0]
 
