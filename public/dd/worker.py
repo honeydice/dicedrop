@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.51.0"
+VERSION = "0.52.0"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -5855,7 +5855,7 @@ def main():
             if reply.get("desired_state") != "pause":
                 for account in reply.get("accounts", []):
                     label = account.get("label")
-                    if account.get("signin_requested") and label not in busy_accounts and job_lock.acquire(blocking=False):
+                    if account.get("signin_requested") and label not in busy_accounts and job_lock.acquire(blocking=False, reserve=ORDER_RESERVE):
                         log("sign-in requested for " + label)
                         start_job(sign_in_job, label, label)
                     elif account.get("signin_requested") and time.time() - told_waiting.get(label, 0) > 45:
@@ -5881,7 +5881,7 @@ def main():
                 # An account's browser opened by hand from DiceDrop.
                 for job in reply.get("browser_jobs", []):
                     label = job.get("account_label") or ""
-                    if label and label not in busy_accounts and job_lock.acquire(blocking=False):
+                    if label and label not in busy_accounts and job_lock.acquire(blocking=False, reserve=ORDER_RESERVE):
                         log("live browser requested for " + label)
                         start_job(live_browser_job, label, label)
                 for job in reply.get("order_jobs", []):
@@ -5898,14 +5898,16 @@ def main():
                     label = job.get("account_label") or ""
                     if not job.get("orders") or not label or label in busy_accounts:
                         continue
-                    if job_lock.acquire(blocking=False):
+                    # Leave ORDER_RESERVE slots free so an order check never fills the last slot an order needs.
+                    if job_lock.acquire(blocking=False, reserve=ORDER_RESERVE):
                         log("order check due for " + label + " (" + str(len(job["orders"])) + " open)")
                         start_job(tracking_job, job, label)
                 for job in reply.get("return_jobs", []):
                     label = job.get("account_label") or ""
                     if not job.get("orders") or not label or label in busy_accounts:
                         continue
-                    if job_lock.acquire(blocking=False):
+                    # Leave ORDER_RESERVE slots free so a return check never fills the last slot an order needs.
+                    if job_lock.acquire(blocking=False, reserve=ORDER_RESERVE):
                         log("return check due for " + label + " (" + str(len(job["orders"])) + " open)")
                         start_job(return_job, job, label)
                 # Warm-up browsing comes last: orders and order checks always go first.
