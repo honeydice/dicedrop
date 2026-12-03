@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.54.0"
+VERSION = "0.55.0"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -3271,6 +3271,15 @@ def picture(page, card_only=True):
                 return base64.b64encode(block.first.screenshot(type="jpeg", quality=70)).decode()
         except Exception:
             pass
+    # Privacy guard: never return a full-page shot of the Your Orders LIST — it shows other customers' orders.
+    # A single order's own detail page says "order placed" once; the list repeats it for every order on the page.
+    try:
+        low = (page.url or "").lower()
+        body = page_words(page, 1500).lower()
+        if "order-history" in low or body.count("order placed") > 1 or body.count("order #") > 1 or body.count("order# ") > 1:
+            return ""
+    except Exception:
+        pass
     try:
         page.evaluate("window.scrollTo(0, 0)")
         return base64.b64encode(page.screenshot(type="jpeg", quality=55, full_page=False)).decode()
@@ -3279,6 +3288,29 @@ def picture(page, card_only=True):
 
 
 ORDER_DETAILS = "https://www.amazon.com/gp/your-account/order-details?orderID="
+
+
+def order_shot(page, number):
+    """A screenshot guaranteed to show only THIS order. Makes sure we are on the order's own details page
+    (which shows a single order), then takes the tracking-card crop or that single-order page. If it cannot get
+    onto the order's own page, it crops just this order's card from the list, and otherwise returns nothing —
+    it never captures a full Your Orders page, which would expose other customers' orders."""
+    try:
+        if not order_page_ok(page, number):
+            page.goto(ORDER_DETAILS + number, wait_until="domcontentloaded", timeout=90000)
+            settle(page)
+    except Stop:
+        raise
+    except Exception:
+        pass
+    if order_page_ok(page, number):
+        return picture(page, card_only=True)
+    try:
+        card = order_card(page, number)
+        card.scroll_into_view_if_needed(timeout=5000)
+        return base64.b64encode(card.screenshot(type="jpeg", quality=70)).decode()
+    except Exception:
+        return ""
 
 
 def capture_delivery_photo(page):
@@ -3994,7 +4026,7 @@ def check_order_look(page, order):
         except Exception:
             result["screenshot"] = ""
     else:
-        result["screenshot"] = picture(page, card_only=False)
+        result["screenshot"] = order_shot(page, number)
         add_order_costs(page, result, number, order)
     return result
 
