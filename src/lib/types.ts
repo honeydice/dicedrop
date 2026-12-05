@@ -96,7 +96,7 @@ export interface OpsOverview {
     spent_today: number;
   };
   boxes: { total: number; online: number; paused: number };
-  accounts: { total: number; ready: number; attention: number; paused: number; unassigned: number };
+  accounts: { total: number; ready: number; attention: number; paused: number; unassigned: number; robot_checks: number; holds: number };
   clients: {
     id: string;
     name: string;

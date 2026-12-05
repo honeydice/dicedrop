@@ -30,11 +30,19 @@ export function OverviewView({ initial, initialError }: { initial: OpsOverview |
   const offline = data.boxes.total - data.boxes.online;
 
   // What needs attention right now, most urgent first.
+  const robotChecks = data.accounts.robot_checks ?? 0;
+  const holds = data.accounts.holds ?? 0;
+  // Accounts needing attention for reasons other than robot checks / holds (shown on their own lines below).
+  const otherAttention = Math.max(0, data.accounts.attention - robotChecks - holds);
   const concerns: { text: string; href: string }[] = [];
   if (o.stuck > 0) concerns.push({ text: `${o.stuck} order${o.stuck === 1 ? '' : 's'} stuck in ordering for over 10 minutes`, href: '/orders' });
   if (offline > 0) concerns.push({ text: `${offline} box${offline === 1 ? '' : 'es'} not connecting`, href: '/vps' });
-  if (data.accounts.attention > 0)
-    concerns.push({ text: `${data.accounts.attention} account${data.accounts.attention === 1 ? '' : 's'} need attention`, href: '/accounts' });
+  if (robotChecks > 0)
+    concerns.push({ text: `${robotChecks} account${robotChecks === 1 ? '' : 's'} frozen by an Amazon identity check — not ordering until cleared`, href: '/accounts' });
+  if (holds > 0)
+    concerns.push({ text: `${holds} account${holds === 1 ? '' : 's'} on hold by Amazon`, href: '/accounts' });
+  if (otherAttention > 0)
+    concerns.push({ text: `${otherAttention} account${otherAttention === 1 ? '' : 's'} need attention`, href: '/accounts' });
   if (o.issues > 0) concerns.push({ text: `${o.issues} order${o.issues === 1 ? '' : 's'} flagged with an issue`, href: '/orders' });
   if (o.pending > 0 && data.accounts.ready === 0)
     concerns.push({ text: `${o.pending} order${o.pending === 1 ? '' : 's'} waiting and no account is ready to place them`, href: '/vps' });
