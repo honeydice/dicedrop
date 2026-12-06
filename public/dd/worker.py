@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.55.0"
+VERSION = "0.56.0"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -1978,6 +1978,23 @@ def select_free_shipping(page):
     return ""
 
 
+# Signals that an add-to-cart actually took: Amazon's confirmation panel / sidesheet.
+ATC_CONFIRM = "#sw-atc-confirmation, #NATC_SMART_WAGON_CONF_MSG_SUCCESS, #huc-v2-order-row-confirm-text, #attachDisplayAddBaseAlert, #attach-added-to-cart-message"
+
+
+def cart_count(page):
+    """How many items the header cart badge shows. The cart is cleared before adding, so any count
+    above zero means the item landed. Returns an int (0 when the badge can't be read)."""
+    try:
+        return int(page.evaluate(
+            "() => { const e = document.querySelector('#nav-cart-count'); "
+            "const n = e ? parseInt((e.textContent || '').replace(/[^0-9]/g, ''), 10) : 0; "
+            "return isNaN(n) ? 0 : n; }"
+        ))
+    except Exception:
+        return 0
+
+
 def add_to_cart(page, order):
     page.goto("https://www.amazon.com/dp/" + order["asin"] + "?th=1&psc=1", wait_until="domcontentloaded", timeout=90000)
     settle(page)
@@ -2016,6 +2033,40 @@ def add_to_cart(page, order):
     # Decline the protection-plan offer if it appears.
     safe_click(page, ["#attachSiNoCoverage input", "#attachSiNoCoverage", "input[aria-labelledby='attachSiNoCoverage-announce']", "#siNoCoverage-announce"])
     pause()
+    # Make sure the item actually landed in the cart. The cart was just cleared, so the header count
+    # should now read 1+. A dropped add-to-cart request (a flaky connection) can leave it at zero,
+    # which otherwise only surfaces later as an empty checkout. Retry the add a couple of times
+    # before giving up. We never auto-pick a size/colour here — guessing a variation could ship the
+    # wrong item — so a listing that truly needs an option chosen is stopped for a person instead.
+    if cart_count(page) > 0 or visible(page, ATC_CONFIRM):
+        return
+    for attempt in range(2):
+        log("add-to-cart did not register (try %d); retrying" % (attempt + 1))
+        try:
+            p = current_job.get("progress")
+            if p:
+                p(note="item didn't add — retrying")
+        except Exception:
+            pass
+        page.goto("https://www.amazon.com/dp/" + order["asin"] + "?th=1&psc=1", wait_until="domcontentloaded", timeout=90000)
+        settle(page)
+        if visible(page, CAPTCHA):
+            raise Stop("Amazon is showing a picture puzzle on the product page.")
+        if order.get("non_prime") or not visible(page, "#add-to-cart-button"):
+            select_regular_price(page)
+        if not visible(page, "#add-to-cart-button"):
+            break
+        safe_click(page, ["#add-to-cart-button"])
+        settle(page)
+        safe_click(page, ["#attachSiNoCoverage input", "#attachSiNoCoverage", "input[aria-labelledby='attachSiNoCoverage-announce']", "#siNoCoverage-announce"])
+        pause()
+        if cart_count(page) > 0 or visible(page, ATC_CONFIRM):
+            return
+    raise Stop(
+        "The item would not add to the cart after several tries — it may be a listing that needs a "
+        "size or colour chosen (a variation), or the add-to-cart didn't go through. Left for a person "
+        "to place by hand. Item: " + (order.get("title") or order.get("asin") or "")
+    )
 
 
 def fill_field(page, selector, value):
