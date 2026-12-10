@@ -7,6 +7,13 @@ export const btnAccent =
 export const btnDanger =
   'inline-flex min-h-[44px] items-center justify-center rounded-lg border border-dangerline bg-raised px-4 text-[13px] font-medium text-bad disabled:cursor-not-allowed disabled:opacity-40';
 export const field = 'h-11 w-full rounded-[10px] border border-edge bg-raised px-3.5 text-sm text-fg';
+// Square, flat Access-style buttons (match the datasheet detail actions).
+export const btnSq =
+  'inline-flex min-h-[32px] items-center justify-center border border-edge bg-raised px-3 font-mono text-[12px] text-soft hover:text-fg disabled:cursor-not-allowed disabled:opacity-40';
+export const btnAccentSq =
+  'inline-flex min-h-[32px] items-center justify-center border border-accent bg-accent px-3.5 font-mono text-[12px] font-semibold text-onaccent disabled:opacity-60';
+export const btnDangerSq =
+  'inline-flex min-h-[32px] items-center justify-center border border-dangerline bg-raised px-3 font-mono text-[12px] text-bad hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40';
 export const label = 'mb-1.5 block text-[13px] font-medium text-soft';
 export const th = 'px-3 py-2 text-left text-xs font-medium uppercase tracking-wider text-muted';
 export const td = 'px-3 py-2.5 align-middle';

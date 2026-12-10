@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { clearHold, createBrowsers, setAllWarmup, removeAccount, setOrdering, setAccountEngine, setAccountStage, setIpGate, setAccountIpGate, setIpTarget, requestIpCheck, setLiveBrowser, getAccountLog, getAccountPassword, getAllAccountLogs, type AllAccessLine, getSnapshot, requestSignin, setWarmup, updateAccount, type AccessLine, type AccountPatch, type Result } from '@/app/(console)/actions';
 import { cardLabel, money, timeAgo } from '@/lib/format';
 import type { OpsAccount, OpsAccounts, OpsDataUsage } from '@/lib/types';
-import { Badge, btn, btnAccent, Card, Dot, ErrorNote, field, PageHead, sessionLabel, Tile, TONE } from './ui';
+import { AccessHead, Badge, btnSq as btn, btnAccentSq as btnAccent, Dot, ErrorNote, fieldSq as field, sessionLabel, TONE } from './ui';
 import { usePaged } from './Pager';
 import { useLive, useNow } from './useLive';
 import { AccountModal } from './AccountModal';
@@ -103,9 +103,9 @@ function tone(a: OpsAccount): string {
 /** One titled block inside an expanded account. */
 function Panel({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="min-w-0 rounded-xl border border-line bg-panel">
-      <div className="border-b border-line px-4 py-2.5 font-mono text-xs text-muted">{title}</div>
-      <div className="px-4 py-4">{children}</div>
+    <section className="min-w-0 border border-line bg-panel">
+      <div className="border-b border-edge bg-raised px-3 py-2 font-mono text-[11px] font-bold uppercase tracking-wider text-muted">{title}</div>
+      <div className="px-3 py-3">{children}</div>
     </section>
   );
 }
@@ -283,14 +283,24 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
 
   return (
     <>
-      <PageHead title="Accounts">
-        <button type="button" className={btn} onClick={() => setShowBrowser(true)}>
-          Add Browser
-        </button>
-        <button type="button" className={btnAccent} onClick={() => setAdding(true)}>
-          Add account
-        </button>
-      </PageHead>
+      <AccessHead
+        title="Accounts"
+        meta={`${counts.ready} of ${counts.all} ready`}
+        stats={[
+          { label: 'Ready', value: `${counts.ready} / ${counts.all}`, tone: counts.ready > 0 ? 'good' : undefined },
+          { label: 'Need attention', value: String(counts.attention), tone: counts.attention > 0 ? 'bad' : undefined },
+          { label: 'Orders today', value: `${ordersToday} / ${capacity}` },
+        ]}
+      >
+        <div className="flex items-center gap-2">
+          <button type="button" className={btn} onClick={() => setShowBrowser(true)}>
+            Add Browser
+          </button>
+          <button type="button" className={btnAccent} onClick={() => setAdding(true)}>
+            Add account
+          </button>
+        </div>
+      </AccessHead>
       <ErrorNote message={error} />
 
       {adding || editId ? (
@@ -390,7 +400,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
             role="tab"
             aria-selected={view === v}
             onClick={() => { setView(v); setFilter('all'); setOpen(''); }}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border px-4 text-sm font-semibold"
+            className="inline-flex min-h-[40px] items-center gap-2 rounded-none border px-4 text-sm font-semibold"
             style={view === v
               ? { background: 'rgb(var(--accent))', borderColor: 'rgb(var(--accent))', color: '#fff' }
               : { background: 'transparent', borderColor: 'rgb(var(--line))', color: 'rgb(var(--muted))' }}
@@ -402,7 +412,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
       </div>
 
       {view === 'warmup' && dataUsage ? (
-        <div className="mb-5 rounded-xl border border-line bg-panel p-4">
+        <div className="mb-5 border border-line bg-panel p-4">
           <div className="mb-3 font-mono text-xs text-muted">proxy data used</div>
           <div className="grid grid-cols-3 gap-3 font-mono">
             <div>
@@ -440,12 +450,6 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
           Trashed accounts do nothing — no orders, no warm-up, no checks. They stay here in case you need their details or history. Restore one to a lane, or remove it for good.
         </p>
       ) : null}
-
-      <section aria-label="Account health" className="mb-5 flex flex-wrap gap-3">
-        <Tile label="Ready" value={`${counts.ready} / ${counts.all}`} tone={counts.ready > 0 ? 'good' : undefined} />
-        <Tile label="Need attention" value={String(counts.attention)} tone={counts.attention > 0 ? 'bad' : undefined} />
-        <Tile label="Orders today" value={`${ordersToday} / ${capacity}`} />
-      </section>
 
       <div role="tablist" aria-label="Account filter" className="-mx-3 mb-4 flex gap-1 overflow-x-auto border-b border-line px-3 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden">
         {(['all', 'ready', 'attention', 'paused', 'unassigned'] as Filter[]).map((f) => (
@@ -489,7 +493,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
           : null}
       </div>
       {allLogs ? (
-        <div className="mb-4 max-h-[420px] overflow-auto rounded-md border border-divider font-mono text-xs">
+        <div className="mb-4 max-h-[420px] overflow-auto border border-divider font-mono text-xs">
           {allLogs.lines === null ? (
             <div className="px-3 py-2.5 text-muted">loading</div>
           ) : allLogs.lines.length === 0 ? (
@@ -516,7 +520,11 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
         </div>
       ) : null}
 
-      <Card title={`GET /accounts${folder ? `/${folder}` : ''}${filter === 'all' ? '' : `?filter=${filter}`}`} right={<Badge>{folder ? rows.length : data.accounts.filter((a) => (a.stage ?? 'live') === view).length}</Badge>}>
+      <section className="border border-line bg-panel">
+        <div className="flex items-center justify-between gap-3 border-b border-edge bg-raised px-3 py-2">
+          <span className="font-mono text-[12px] text-muted">{`GET /accounts${folder ? `/${folder}` : ''}${filter === 'all' ? '' : `?filter=${filter}`}`}</span>
+          <Badge>{folder ? rows.length : data.accounts.filter((a) => (a.stage ?? 'live') === view).length}</Badge>
+        </div>
         {suppliers.map((s) => {
           // Count only accounts in THIS tab's category (live / warmup / archived), not every stage.
           const inFolder = data.accounts.filter((a) => (a.supplier || 'amazon') === s && (a.stage ?? 'live') === view);
@@ -609,7 +617,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                         onClick={() => void copyCode(a)}
                         aria-label={`Copy the two-step code for ${a.label}`}
                         title="Click to copy"
-                        className="relative h-8 w-[92px] shrink-0 overflow-hidden whitespace-nowrap rounded-md border border-edge bg-raised px-2 text-center font-mono text-[13px] tracking-[0.06em] text-fg hover:border-accent"
+                        className="relative h-8 w-[92px] shrink-0 overflow-hidden whitespace-nowrap border border-edge bg-raised px-2 text-center font-mono text-[13px] tracking-[0.06em] text-fg hover:border-accent"
                       >
                         {copied === a.id ? 'copied' : a.totp_code ? `${a.totp_code.slice(0, 3)} ${a.totp_code.slice(3)}` : '--- ---'}
                         <span
@@ -627,7 +635,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                         title="Refresh"
                         disabled={syncing}
                         onClick={() => void syncNow()}
-                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-edge bg-raised text-[13px] text-muted hover:text-fg disabled:opacity-40"
+                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center border border-edge bg-raised text-[13px] text-muted hover:text-fg disabled:opacity-40"
                       >
                         <span aria-hidden="true" className={syncing ? 'animate-spin' : ''}>
                           ↻
@@ -635,7 +643,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                       </button>
                     </>
                   ) : (
-                    <button type="button" className="h-8 rounded-md border border-edge bg-raised px-2.5 font-mono text-xs text-muted hover:text-fg" onClick={() => setEditId(a.id)}>
+                    <button type="button" className="h-8 border border-edge bg-raised px-2.5 font-mono text-xs text-muted hover:text-fg" onClick={() => setEditId(a.id)}>
                       add code key
                     </button>
                   )}
@@ -792,7 +800,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                   </div>
 
                   {a.last_error ? (
-                    <div className="mb-4 rounded-xl border border-line bg-panel p-3">
+                    <div className="mb-4 border border-line bg-panel p-3">
                       <div className="mb-1 font-mono text-xs text-muted">last error</div>
                       <div className="whitespace-pre-wrap break-words font-mono text-[13px] text-bad">{a.last_error}</div>
                     </div>
@@ -874,7 +882,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                           type="button"
                           aria-label="Lower the daily limit by one"
                           disabled={busy || Number(a.daily_order_cap) <= 1}
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-edge bg-raised font-mono text-[16px] text-fg disabled:opacity-40"
+                          className="inline-flex h-9 w-9 items-center justify-center border border-edge bg-raised font-mono text-[16px] text-fg disabled:opacity-40"
                           onClick={() => void patch(a.id, { daily_order_cap: Number(a.daily_order_cap) - 1 })}
                         >
                           −
@@ -884,7 +892,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                           type="button"
                           aria-label="Raise the daily limit by one"
                           disabled={busy}
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-edge bg-raised font-mono text-[16px] text-fg disabled:opacity-40"
+                          className="inline-flex h-9 w-9 items-center justify-center border border-edge bg-raised font-mono text-[16px] text-fg disabled:opacity-40"
                           onClick={() => void patch(a.id, { daily_order_cap: Number(a.daily_order_cap) + 1 })}
                         >
                           +
@@ -894,12 +902,12 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                   </div>
 
                   {a.hold_reason ? (
-                    <div className="mt-3 rounded-md border px-3 py-2 text-[13px]" style={{ borderColor: TONE.bad, color: TONE.bad }}>
+                    <div className="mt-3 border px-3 py-2 text-[13px]" style={{ borderColor: TONE.bad, color: TONE.bad }}>
                       Amazon: {a.hold_reason}
                     </div>
                   ) : null}
                   {pw?.id === a.id ? (
-                    <div className="mt-3 flex flex-wrap items-center gap-3 rounded-md border border-divider bg-raised px-3 py-2">
+                    <div className="mt-3 flex flex-wrap items-center gap-3 border border-divider bg-raised px-3 py-2">
                       <span className="font-mono text-xs text-muted">{a.login_email}</span>
                       <code className="min-w-0 flex-1 select-all break-all font-mono text-[14px] text-fg">{pw.value}</code>
                       <button
@@ -919,7 +927,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                     </div>
                   ) : null}
                   {logs?.id === a.id ? (
-                    <div className="mt-3 overflow-hidden rounded-md border border-divider font-mono text-xs">
+                    <div className="mt-3 overflow-hidden border border-divider font-mono text-xs">
                       {logs.lines === null ? (
                         <div className="px-3 py-2.5 text-muted">loading</div>
                       ) : logs.lines.length === 0 ? (
@@ -959,7 +967,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
             </div>
           );
         })}
-      </Card>
+      </section>
       {view === 'live' ? (() => {
         // Per-account performance for Active accounts: avg orders/day, lifetime orders, lifetime spend, and age.
         const live = data.accounts.filter((a) => (a.stage ?? 'live') === 'live');
@@ -979,7 +987,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
         const totalSpent = live.reduce((s, a) => s + Number(a.spent_total), 0);
         const totalReturns = live.reduce((s, a) => s + Number(a.returns_total ?? 0), 0);
         return (
-          <div className="mt-5 rounded-xl border border-line bg-panel">
+          <div className="mt-5 border border-line bg-panel">
             <button
               type="button"
               aria-expanded={statsOpen}
@@ -1063,7 +1071,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
           return `next ${new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
         };
         return (
-          <div className="mt-5 rounded-xl border border-line bg-panel">
+          <div className="mt-5 border border-line bg-panel">
             <button
               type="button"
               aria-expanded={liveOpen}
