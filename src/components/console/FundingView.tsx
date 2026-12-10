@@ -235,7 +235,7 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
               <button
                 key={f}
                 onClick={() => setFilt(f)}
-                className={`rounded-full border px-2.5 py-1 font-mono text-[11px] ${filt === f ? 'border-soft bg-soft text-ink' : 'border-line bg-chip text-muted'}`}
+                className={`border px-2.5 py-1 font-mono text-[11px] ${filt === f ? 'border-accent bg-accent text-onaccent' : 'border-line bg-chip text-muted'}`}
               >
                 {f}
               </button>
@@ -245,7 +245,7 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
               <button
                 key={d}
                 onClick={() => setDen(d)}
-                className={`rounded-full border px-2 py-1 font-mono text-[11px] ${den === d ? 'border-soft bg-soft text-ink' : 'border-line bg-chip text-muted'}`}
+                className={`border px-2 py-1 font-mono text-[11px] ${den === d ? 'border-accent bg-accent text-onaccent' : 'border-line bg-chip text-muted'}`}
               >
                 {d === 'all' ? 'all $' : `$${d}`}
               </button>
