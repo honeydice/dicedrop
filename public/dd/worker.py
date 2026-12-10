@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.57.0"
+VERSION = "0.58.0"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -2241,6 +2241,47 @@ def delivery_change_link(page):
     return None
 
 
+def payment_change_link(page):
+    """The "Change" link next to the payment method ("Paying with ..."), never the delivery one.
+    Found by position: the "Change" sitting level with the "Paying with" / "Payment method" heading."""
+    for selector in ["#payment-change-link", "a[data-testid='payment-selectChange']", "#paymentChangeLinkId", "#change-payment-button"]:
+        target = first_visible(page, selector)
+        if target is not None:
+            return target
+    try:
+        heading = None
+        for words in ["Paying with", "Payment method", "Pay with"]:
+            matches = page.get_by_text(words, exact=False)
+            for index in range(min(matches.count(), 6)):
+                if matches.nth(index).is_visible():
+                    heading = matches.nth(index)
+                    break
+            if heading is not None:
+                break
+        if heading is None:
+            return None
+        anchor = heading.bounding_box()
+        if not anchor:
+            return None
+        best, best_gap = None, 9999
+        links = page.get_by_text("Change", exact=True)
+        for index in range(min(links.count(), 12)):
+            link = links.nth(index)
+            if not link.is_visible():
+                continue
+            box = link.bounding_box()
+            if not box:
+                continue
+            gap = abs((box["y"] + box["height"] / 2) - (anchor["y"] + anchor["height"] / 2))
+            if gap < best_gap:
+                best, best_gap = link, gap
+        if best is not None and best_gap <= 120:
+            return best
+    except Exception:
+        pass
+    return None
+
+
 def wait_for_checkout(page, seconds=30):
     """The checkout page fills in its delivery section a moment after it opens. Wait for it."""
     deadline = time.time() + seconds
@@ -3062,6 +3103,79 @@ def confirm_payment_method(page):
         settle(page)
         return True
     return False
+
+
+def ensure_gift_card_selected(page, label=""):
+    """Make the account's Amazon gift-card balance the payment for this order. Opens the payment step
+    (the "Change" by "Paying with"), turns the "Use Amazon gift card" toggle ON if it is off, and
+    confirms with "Use this payment method". It never selects or confirms a credit card. This is
+    best-effort selection; the real safety is that the order is only placed when the gift card covers
+    the whole total (see the guard in cart_only_job). Returns a short note for the session trail."""
+    # Open the payment method step. Some single-page checkouts already show the toggle inline, so a
+    # missing "Change" link is not a failure — just carry on and look for the toggle where we are.
+    link = payment_change_link(page)
+    if link is not None:
+        try:
+            link.click()
+            settle(page)
+        except Exception:
+            pass
+    state = "gift card not shown"
+    try:
+        found = False
+        for sel in ["input#ppw-giftCardApply", "input[name='ppw-giftCardApply']", "#ppw-giftCardApply input",
+                    "[data-testid='gift-card-toggle'] input", "#gift-card-toggle input"]:
+            el = first_visible(page, sel)
+            if el is None:
+                continue
+            try:
+                checked = (el.get_attribute("aria-checked") or "").lower()
+                if checked == "":
+                    checked = "true" if el.is_checked() else "false"
+            except Exception:
+                checked = ""
+            if checked != "true":
+                try:
+                    el.click()
+                    settle(page)
+                except Exception:
+                    pass
+            state = "gift card on"
+            found = True
+            break
+        if not found:
+            # Positional: the switch in the same row as the "Use Amazon gift card" text (newer UI).
+            rows = page.get_by_text("Use Amazon gift card", exact=False)
+            for i in range(min(rows.count(), 4)):
+                row = rows.nth(i)
+                if not row.is_visible():
+                    continue
+                container = row.locator("xpath=ancestor::div[.//input or .//*[@role='switch']][1]")
+                sw = container.locator("input[type='checkbox'], [role='switch']").first
+                if sw.count() == 0:
+                    sw = container.locator("input").first
+                if sw.count() == 0:
+                    continue
+                try:
+                    checked = (sw.get_attribute("aria-checked") or "").lower()
+                    if checked == "":
+                        checked = "true" if sw.is_checked() else "false"
+                except Exception:
+                    checked = ""
+                if checked != "true":
+                    try:
+                        sw.click()
+                        settle(page)
+                    except Exception:
+                        pass
+                state = "gift card on"
+                break
+    except Exception:
+        pass
+    # Confirm the selection and return to the review. This only ever confirms the gift card.
+    if click_text(page, ["Use this payment method"]):
+        settle(page)
+    return state
 
 
 def place_order(page, label=""):
@@ -5825,6 +5939,7 @@ def read_totals(page):
     totals["shipping"] = money(r"shipping(?: & handling)?:?")
     totals["tax"] = money(r"(?<!before )(?:estimated )?tax(?: to be collected)?:?")
     totals["total"] = money(r"order total:?")
+    totals["gift_card"] = money(r"gift card:?")
     return totals
 
 
@@ -5928,6 +6043,14 @@ def cart_only_job(job):
             stage[0] = "adding the gift message"
             progress(note="adding the gift message")
             gift_note = add_gift(page, order.get("gift"))
+            stage[0] = "selecting the gift card as payment"
+            progress(note="selecting the gift card as payment")
+            try:
+                pay_note = ensure_gift_card_selected(page, label)
+            except Exception as pay_failure:
+                pay_note = "gift-card step error: " + str(pay_failure)[:120]
+            log("payment for " + label + ": " + str(pay_note))
+            trail("Payment step: " + str(pay_note))
             stage[0] = "reading the totals"
             try:
                 page.evaluate("window.scrollTo(0, 0)")
@@ -5939,6 +6062,13 @@ def cart_only_job(job):
             if order.get("run_kind") == "place_order":
                 if totals.get("total") is None:
                     raise Stop("Could not read the order total at checkout, so the order was not placed." + describe(page))
+                # GC-only: the gift card must cover the entire order. If any amount would be charged to a
+                # card, do NOT place — keep the loaded balance and let DiceDrop re-allocate. A card is never
+                # used; an order that goes through on a card means this guard (or the worker) is broken.
+                if totals["total"] > 0.009:
+                    raise Stop("Gift card does not cover the full total — $%.2f would be charged to a card. Not placed; reload or re-allocate the gift card. A card is never used." % totals["total"])
+                if (totals.get("items") or 0) > 0.009 and not ((totals.get("gift_card") or 0) > 0.009):
+                    raise Stop("No gift card is applied at checkout, so the order was not placed (a card is never used)." + describe(page))
                 stage[0] = "placing the order"
                 progress(note="placing the order · total $" + format(totals["total"], ".2f"))
                 stop_if_cancelled("final review")
