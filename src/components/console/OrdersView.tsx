@@ -7,10 +7,10 @@ import { AccessHead, Badge, Card, CHIP, type ChipTone, ErrorNote, fieldSq, statu
 
 // Order statuses mapped onto the shared status palette (green/blue/amber/red/grey).
 const STATUS_TONE: Record<string, ChipTone> = {
-  pending: 'muted',
+  pending: 'pink',
   ordering: 'accent',
   ordered: 'accent',
-  shipped: 'accent',
+  shipped: 'violet',
   delivered: 'good',
   issue: 'bad',
   held: 'warn',

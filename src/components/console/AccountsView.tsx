@@ -74,7 +74,7 @@ function statusOf(a: OpsAccount): { text: string; tone: ChipTone } {
   return { text: 'Active', tone: 'good' };
 }
 
-const TONE_COLOR: Record<ChipTone, string> = { good: TONE.good, warn: TONE.warn, bad: TONE.bad, accent: 'rgb(var(--accent))', muted: TONE.muted };
+const TONE_COLOR: Record<ChipTone, string> = { good: TONE.good, warn: TONE.warn, bad: TONE.bad, accent: 'rgb(var(--accent))', muted: TONE.muted, violet: 'rgb(var(--violet))', pink: 'rgb(var(--pink))' };
 
 function warmupLeft(a: OpsAccount): string {
   if (!isWarming(a)) return 'off';

@@ -24,7 +24,7 @@ export type HeadStat = { label: string; value: string; hint?: string; tone?: 'go
 
 // Universal status chip (the Funding card style): square, bordered, tinted bg, bold uppercase.
 export const CHIP = 'inline-block border px-2 py-0.5 font-mono text-[10px] font-bold uppercase';
-export type ChipTone = 'good' | 'warn' | 'bad' | 'accent' | 'muted';
+export type ChipTone = 'good' | 'warn' | 'bad' | 'accent' | 'muted' | 'violet' | 'pink';
 export function statusChipClasses(tone: ChipTone): string {
   switch (tone) {
     case 'good':
@@ -35,6 +35,10 @@ export function statusChipClasses(tone: ChipTone): string {
       return 'border-bad/45 bg-bad/10 text-bad';
     case 'accent':
       return 'border-accent/45 bg-accent/10 text-accent';
+    case 'violet':
+      return 'border-violet/45 bg-violet/10 text-violet';
+    case 'pink':
+      return 'border-pink/45 bg-pink/10 text-pink';
     default:
       return 'border-line bg-raised text-muted';
   }

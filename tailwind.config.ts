@@ -23,6 +23,8 @@ const config: Config = {
         good: token('good'),
         bad: token('bad'),
         warn: token('warn'),
+        violet: token('violet'),
+        pink: token('pink'),
         dangerline: token('dangerline'),
         dangerbg: token('dangerbg'),
       },
