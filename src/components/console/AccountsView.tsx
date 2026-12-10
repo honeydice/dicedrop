@@ -19,28 +19,37 @@ function isReady(a: OpsAccount): boolean {
   return (a.status === 'active' || a.status === 'warming') && a.session_state === 'signed_in' && a.box_online === true;
 }
 
-/** The one-word state shown on each account row. Green only once the account is truly signed in to Amazon. */
-function signIn(a: OpsAccount): { text: string; color: string } {
-  if (a.robot_check_at) return { text: 'Identity Check', color: TONE.warn };
-  if (a.in_use_elsewhere) return { text: 'open on another computer · worker waiting', color: TONE.warn };
-  if (a.browser_state === 'open' && (a.browser_note ?? '').startsWith('NEEDS YOU')) return { text: 'NEEDS YOU · open the live browser', color: TONE.bad };
-  if (a.browser_state) return { text: a.browser_state === 'open' ? 'browser open · in use by hand' : 'opening browser', color: 'rgb(var(--accent))' };
-  if (a.hold_reason) return { text: 'on hold · verify account', color: TONE.bad };
-  if (a.signin_requested_at) return { text: a.signin_note ?? 'signing in', color: 'rgb(var(--accent))' };
-  if (a.status === 'paused') return { text: 'paused', color: TONE.muted };
-  if (a.status === 'locked' || a.session_state === 'locked') return { text: 'locked', color: TONE.bad };
-  if (a.session_state === 'verification') return { text: 'needs verification', color: TONE.warn };
-  if (a.session_state === 'needs_sign_in') return { text: 'sign-in needed', color: TONE.warn };
-  if (!a.box_id) return { text: 'no vps', color: TONE.muted };
-  if (a.box_online !== true) return { text: 'vps offline', color: TONE.bad };
-  if ((a.stage ?? 'live') === 'warmup' && a.session_state === 'signed_in') return { text: 'warm-up · browsing', color: 'rgb(var(--accent))' };
-  if (isWarming(a)) return { text: 'warming up', color: 'rgb(var(--accent))' };
-  if (a.session_state === 'signed_in') return { text: 'signed in', color: TONE.good };
-  return { text: 'not signed in yet', color: TONE.muted };
-}
-
 function isWarming(a: OpsAccount): boolean {
   return Boolean(a.warmup_until && new Date(a.warmup_until).getTime() > Date.now());
+}
+
+/**
+ * The one status shown per account (dot + column). Green = ordering on and all systems go;
+ * yellow = active but not ordering (ordering off / warm-up); red = an issue to fix
+ * (sign-in, verification, bot check, hold, locked, vps offline); grey/blue = idle or in-flight.
+ */
+function statusOf(a: OpsAccount): { text: string; color: string } {
+  // Red — needs attention
+  if (a.hold_reason) return { text: 'Flagged', color: TONE.bad };
+  if (a.robot_check_at) return { text: 'Bot check', color: TONE.bad };
+  if (a.status === 'locked' || a.session_state === 'locked') return { text: 'Locked', color: TONE.bad };
+  if (a.browser_state === 'open' && (a.browser_note ?? '').startsWith('NEEDS YOU')) return { text: 'Needs you', color: TONE.bad };
+  if (a.session_state === 'verification') return { text: 'Verification', color: TONE.bad };
+  if (a.box_id && a.box_online !== true) return { text: 'VPS offline', color: TONE.bad };
+  if (a.session_state === 'needs_sign_in') return { text: 'Sign-in needed', color: TONE.bad };
+  // Grey — intentionally idle / not set up
+  if (a.status === 'paused') return { text: 'Paused', color: TONE.muted };
+  if (!a.box_id) return { text: 'No VPS', color: TONE.muted };
+  // Blue — transient, in-flight (not an error)
+  if (a.signin_requested_at) return { text: a.signin_note ?? 'Signing in…', color: 'rgb(var(--accent))' };
+  if (a.browser_state) return { text: a.browser_state === 'open' ? 'Browser open' : 'Opening browser', color: 'rgb(var(--accent))' };
+  if (a.in_use_elsewhere) return { text: 'In use · waiting', color: 'rgb(var(--accent))' };
+  // Yellow — active but not ordering
+  if (isWarming(a)) return { text: 'Warm Up Mode', color: TONE.warn };
+  if (a.ordering_enabled === false) return { text: 'Ordering off', color: TONE.warn };
+  if (a.session_state !== 'signed_in') return { text: 'Signed out', color: TONE.warn };
+  // Green — signed in, ordering on, nothing wrong
+  return { text: 'Active', color: TONE.good };
 }
 
 function warmupLeft(a: OpsAccount): string {
@@ -544,11 +553,9 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
         {shown.map((a) => {
           const isOpen = open.has(a.id);
           const full = Number(a.orders_today) >= Number(a.daily_order_cap);
-          const st = signIn(a);
           const paused = a.status === 'paused';
           const warming = isWarming(a);
-          const statusText = paused ? 'Paused' : warming ? 'Warm Up Mode' : st.text;
-          const statusColor = paused ? 'rgb(var(--muted))' : warming ? TONE.good : st.color;
+          const stat = statusOf(a);
           const toggle = () => setOpen((prev) => { const n = new Set(prev); if (n.has(a.id)) n.delete(a.id); else n.add(a.id); return n; });
           return (
             <Fragment key={a.id}>
@@ -557,7 +564,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                 <td className={DS_TD}>
                   <span className="flex items-center gap-2">
                     <span aria-hidden="true" className="w-3 shrink-0 font-mono text-[11px] text-muted">{isOpen ? '▾' : '▸'}</span>
-                    <Dot color={st.color} />
+                    <Dot color={stat.color} />
                     <span className="shrink-0 font-mono text-[13px] font-medium text-fg">{a.label}</span>
                     <span className="shrink-0 border border-edge px-1.5 py-px font-mono text-[10px] font-semibold text-muted">
                       {a.country === 'il' ? 'ISRAEL' : 'US'}
@@ -588,8 +595,10 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                 </td>
                 {/* Status */}
                 <td className={DS_TD}>
-                  <span className="font-mono text-[12px]" style={{ color: statusColor }} title={statusText}>
-                    {statusText}{a.current_order ? ` · placing ${a.current_order}` : ''}
+                  <span className="inline-flex items-center gap-1.5">
+                    <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: stat.color }} />
+                    <span className="font-mono text-[12px] font-semibold" style={{ color: stat.color }} title={stat.text}>{stat.text}</span>
+                    {a.current_order ? <span className="font-mono text-[11px] text-muted">· {a.current_order}</span> : null}
                   </span>
                 </td>
                 {/* Box */}
@@ -653,6 +662,12 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                 <tr>
                   <td colSpan={6} className="border-b border-line bg-raised/30 p-0">
                 <div className="px-3 py-4 sm:px-6 sm:py-5">
+                  {a.hold_reason ? (
+                    <div className="mb-4 border px-3 py-2.5" style={{ borderColor: TONE.bad, background: 'rgba(255,120,120,0.08)' }}>
+                      <div className="mb-0.5 font-mono text-[11px] font-bold uppercase tracking-wide" style={{ color: TONE.bad }}>Amazon flag</div>
+                      <div className="font-mono text-[13px]" style={{ color: TONE.bad }}>{a.hold_reason}</div>
+                    </div>
+                  ) : null}
                   {/* One row of controls: the ordering switch, one Actions menu, and the live browser link when it is open. */}
                   <div className="mb-4 flex flex-wrap items-center gap-2.5">
                     {(a.stage ?? 'live') === 'archived' ? (
@@ -993,12 +1008,6 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                     </div>
                     ) : null}
                   </div>
-
-                  {a.hold_reason ? (
-                    <div className="mt-3 border px-3 py-2 text-[13px]" style={{ borderColor: TONE.bad, color: TONE.bad }}>
-                      Amazon: {a.hold_reason}
-                    </div>
-                  ) : null}
                 </div>
                   </td>
                 </tr>
