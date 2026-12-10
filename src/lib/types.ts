@@ -224,6 +224,7 @@ export interface OpsAccount {
   activity?: string | null;
   activity_at?: string | null;
   password_set: boolean;
+  email_password_set?: boolean;
   awaiting_tracking: number;
   signin_requested_at: string | null;
   signin_note: string | null;

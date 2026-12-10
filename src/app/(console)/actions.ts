@@ -561,6 +561,40 @@ export async function getAccountPassword(id: string): Promise<string | null> {
   }
 }
 
+export async function getAccountEmailPassword(id: string): Promise<string | null> {
+  try {
+    const ctx = await operatorDb();
+    if (!ctx) return null;
+    const { data, error } = await ctx.db.rpc('dd_ops_account_email_password', { p_account: id });
+    if (error) return null;
+    return typeof data === 'string' && data ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function setAccountPassword(id: string, password: string): Promise<Result> {
+  try {
+    const ctx = await operatorDb();
+    if (!ctx) return DENIED;
+    const { error } = await ctx.db.rpc('dd_ops_set_account_password', { p_account: id, p_password: password });
+    return done(error);
+  } catch {
+    return FAILED;
+  }
+}
+
+export async function setAccountEmailPassword(id: string, password: string): Promise<Result> {
+  try {
+    const ctx = await operatorDb();
+    if (!ctx) return DENIED;
+    const { error } = await ctx.db.rpc('dd_set_account_email_password', { p_account: id, p_password: password });
+    return done(error);
+  } catch {
+    return FAILED;
+  }
+}
+
 export interface AllAccessLine extends AccessLine {
   account: string;
 }

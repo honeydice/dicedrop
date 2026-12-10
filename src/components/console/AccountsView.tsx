@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { clearHold, createBrowsers, setAllWarmup, removeAccount, setOrdering, setAccountEngine, setAccountStage, setIpGate, setAccountIpGate, setIpTarget, requestIpCheck, setLiveBrowser, getAccountLog, getAccountPassword, getAllAccountLogs, type AllAccessLine, getSnapshot, requestSignin, setWarmup, updateAccount, type AccessLine, type AccountPatch, type Result } from '@/app/(console)/actions';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { clearHold, createBrowsers, setAllWarmup, removeAccount, setOrdering, setAccountEngine, setAccountStage, setIpGate, setAccountIpGate, setIpTarget, requestIpCheck, setLiveBrowser, getAccountLog, getAccountPassword, getAccountEmailPassword, setAccountPassword, setAccountEmailPassword, getAllAccountLogs, type AllAccessLine, getSnapshot, requestSignin, setWarmup, updateAccount, type AccessLine, type AccountPatch, type Result } from '@/app/(console)/actions';
 import { cardLabel, money, timeAgo } from '@/lib/format';
 import type { OpsAccount, OpsAccounts, OpsDataUsage } from '@/lib/types';
 import { AccessHead, Badge, btn as laneBtn, btnAccent as laneBtnAccent, btnSq as btn, btnAccentSq as btnAccent, Dot, ErrorNote, fieldSq as field, sessionLabel, TONE } from './ui';
@@ -125,8 +125,11 @@ function Rows({ items }: { items: [string, string][] }) {
   );
 }
 
-// Shared column template so the account-list header and rows line up like the Orders/Funding grids.
-const ROW_GRID = 'sm:grid sm:grid-cols-[minmax(200px,1.5fr)_116px_minmax(150px,1fr)_minmax(180px,1.4fr)_92px_190px]';
+// Datasheet classes copied verbatim from the Funding gift-card grid so Accounts matches it exactly.
+const DS_TH = 'sticky top-0 z-[1] bg-panel p-0';
+const DS_TH_INNER =
+  'block px-2.5 py-2 text-left text-[11px] font-bold text-soft bg-panel border-r border-line border-b border-edge shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]';
+const DS_TD = 'px-2.5 py-2 border-b border-line border-r border-divider text-[12px] align-middle whitespace-nowrap';
 
 function fmtBytes(n: number): string {
   const b = Number(n) || 0;
@@ -157,6 +160,9 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
   const [copied, setCopied] = useState('');
   const [logs, setLogs] = useState<{ id: string; lines: AccessLine[] | null } | null>(null);
   const [pw, setPw] = useState<{ id: string; value: string; copied: boolean } | null>(null);
+  const [epw, setEpw] = useState<{ id: string; value: string; copied: boolean } | null>(null);
+  const amzPwRef = useRef<Record<string, HTMLInputElement | null>>({});
+  const emailPwRef = useRef<Record<string, HTMLInputElement | null>>({});
   const [allLogs, setAllLogs] = useState<{ reason: string; lines: AllAccessLine[] | null } | null>(null);
   const loadAllLogs = async (reason: string) => {
     setAllLogs({ reason, lines: null });
@@ -549,87 +555,88 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                 </span>
               </button>
               {isFolderOpen ? (
-                <div className="border-t border-divider">
-        <div className={`hidden border-b border-edge bg-raised font-mono text-[11px] font-bold uppercase tracking-wide text-soft sm:grid ${ROW_GRID}`}>
-          <span className="border-r border-divider px-3 py-1.5 sm:pl-6">Account</span>
-          <span className="border-r border-divider px-2.5 py-1.5">Status</span>
-          <span className="border-r border-divider px-2.5 py-1.5">Box</span>
-          <span className="border-r border-divider px-2.5 py-1.5">Email</span>
-          <span className="border-r border-divider px-2.5 py-1.5 text-right">Today</span>
-          <span className="px-2.5 py-1.5 text-right">Code</span>
-        </div>
+                <>
+                <div className="overflow-x-auto border-t border-line bg-ink shadow-[inset_0_1px_3px_rgba(0,0,0,0.35)]">
+                  <table className="w-full min-w-[960px] border-separate border-spacing-0">
+                    <thead>
+                      <tr>
+                        <th className={DS_TH}><span className={DS_TH_INNER}>Account</span></th>
+                        <th className={DS_TH}><span className={DS_TH_INNER}>Status</span></th>
+                        <th className={DS_TH}><span className={DS_TH_INNER}>Box</span></th>
+                        <th className={DS_TH}><span className={DS_TH_INNER}>Email</span></th>
+                        <th className={DS_TH}><span className={`${DS_TH_INNER} text-right`}>Today</span></th>
+                        <th className={DS_TH}><span className={`${DS_TH_INNER} text-right`}>Code</span></th>
+                      </tr>
+                    </thead>
+                    <tbody>
         {shown.map((a) => {
           const isOpen = open.has(a.id);
           const full = Number(a.orders_today) >= Number(a.daily_order_cap);
           const st = signIn(a);
+          const toggle = () => setOpen((prev) => { const n = new Set(prev); if (n.has(a.id)) n.delete(a.id); else n.add(a.id); return n; });
           return (
-            <div key={a.id} className="border-b border-divider last:border-b-0">
-              <div
-                role="button"
-                tabIndex={0}
-                aria-expanded={isOpen}
-                onClick={() => setOpen((prev) => { const n = new Set(prev); if (n.has(a.id)) n.delete(a.id); else n.add(a.id); return n; })}
-                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen((prev) => { const n = new Set(prev); if (n.has(a.id)) n.delete(a.id); else n.add(a.id); return n; }); } }}
-                className={`grid cursor-pointer grid-cols-1 items-stretch hover:bg-raised/60 ${ROW_GRID}`}
-              >
+            <Fragment key={a.id}>
+              <tr className="cursor-pointer bg-ink even:bg-panel/40 hover:bg-raised" onClick={toggle}>
                 {/* Account */}
-                <div className="flex min-w-0 items-center gap-2 border-divider px-3 py-2 sm:border-r sm:pl-6">
-                  <span aria-hidden="true" className="w-3 shrink-0 font-mono text-[11px] text-muted">{isOpen ? '▾' : '▸'}</span>
-                  <Dot color={st.color} />
-                  <span className="shrink-0 font-mono text-[13px] font-medium text-fg">{a.label}</span>
-                  <span
-                    className="shrink-0 rounded px-1.5 py-px font-mono text-[10px] font-semibold"
-                    style={a.country === 'il'
-                      ? { background: 'rgba(37,99,235,0.20)', color: 'rgb(96,165,250)' }
-                      : { background: 'rgba(96,165,250,0.12)', color: 'rgb(147,197,253)' }}
-                  >
-                    {a.country === 'il' ? 'ISRAEL' : 'US'}
-                  </span>
-                  {(() => {
-                    const d = daysWarming(a);
-                    if (d === null) return null;
-                    return (
-                      <span
-                        className="hidden shrink-0 rounded px-1.5 py-px font-mono text-[10px] font-semibold lg:inline"
-                        style={{ background: 'rgba(52,211,153,0.14)', color: 'rgb(52,211,153)' }}
-                        title={a.warmup_started_at ? `Warming since ${new Date(a.warmup_started_at).toLocaleDateString()}` : undefined}
-                      >
-                        {d >= 1 ? `${d} Day${d === 1 ? '' : 's'} Warming` : 'Warming · Day 1'}
-                      </span>
-                    );
-                  })()}
-                  {a.non_prime ? (
+                <td className={DS_TD}>
+                  <span className="flex items-center gap-2">
+                    <span aria-hidden="true" className="w-3 shrink-0 font-mono text-[11px] text-muted">{isOpen ? '▾' : '▸'}</span>
+                    <Dot color={st.color} />
+                    <span className="shrink-0 font-mono text-[13px] font-medium text-fg">{a.label}</span>
                     <span
                       className="shrink-0 rounded px-1.5 py-px font-mono text-[10px] font-semibold"
-                      style={{ background: 'rgba(250,204,21,0.14)', color: 'rgb(250,204,21)' }}
-                      title="Non-Prime account — only orders with a base cost of $35+ are sent to it"
+                      style={a.country === 'il'
+                        ? { background: 'rgba(37,99,235,0.20)', color: 'rgb(96,165,250)' }
+                        : { background: 'rgba(96,165,250,0.12)', color: 'rgb(147,197,253)' }}
                     >
-                      Non-Prime
+                      {a.country === 'il' ? 'ISRAEL' : 'US'}
                     </span>
-                  ) : null}
-                </div>
-                {/* Status */}
-                <div className="flex min-w-0 items-center border-divider px-2.5 py-2 sm:border-r">
-                  <span className="truncate font-mono text-xs" style={{ color: st.color }} title={st.text}>
-                    {st.text}
-                    {a.current_order ? ` · placing ${a.current_order}` : ''}
+                    {(() => {
+                      const d = daysWarming(a);
+                      if (d === null) return null;
+                      return (
+                        <span
+                          className="hidden shrink-0 rounded px-1.5 py-px font-mono text-[10px] font-semibold lg:inline"
+                          style={{ background: 'rgba(52,211,153,0.14)', color: 'rgb(52,211,153)' }}
+                          title={a.warmup_started_at ? `Warming since ${new Date(a.warmup_started_at).toLocaleDateString()}` : undefined}
+                        >
+                          {d >= 1 ? `${d} Day${d === 1 ? '' : 's'} Warming` : 'Warming · Day 1'}
+                        </span>
+                      );
+                    })()}
+                    {a.non_prime ? (
+                      <span
+                        className="shrink-0 rounded px-1.5 py-px font-mono text-[10px] font-semibold"
+                        style={{ background: 'rgba(250,204,21,0.14)', color: 'rgb(250,204,21)' }}
+                        title="Non-Prime account — only orders with a base cost of $35+ are sent to it"
+                      >
+                        Non-Prime
+                      </span>
+                    ) : null}
                   </span>
-                </div>
+                </td>
+                {/* Status */}
+                <td className={DS_TD}>
+                  <span className="font-mono text-[12px]" style={{ color: st.color }} title={st.text}>
+                    {st.text}{a.current_order ? ` · placing ${a.current_order}` : ''}
+                  </span>
+                </td>
                 {/* Box */}
-                <div className="flex min-w-0 items-center gap-2 border-divider px-2.5 py-2 font-mono text-xs text-muted sm:border-r">
-                  <span className="truncate">{[a.box_name ?? 'no vps', a.engine === 'multilogin' ? 'Multilogin' : 'Kameleo'].join(' · ')}</span>
-                  {a.ordering_enabled === false ? <span className="shrink-0" style={{ color: TONE.warn }}>ordering off</span> : null}
-                </div>
+                <td className={DS_TD}>
+                  <span className="font-mono text-[12px] text-muted">{[a.box_name ?? 'no vps', a.engine === 'multilogin' ? 'Multilogin' : 'Kameleo'].join(' · ')}</span>
+                  {a.ordering_enabled === false ? <span className="ml-2 font-mono text-[12px]" style={{ color: TONE.warn }}>ordering off</span> : null}
+                </td>
                 {/* Email */}
-                <div className="flex min-w-0 items-center border-divider px-2.5 py-2 sm:border-r">
-                  <span className="truncate font-mono text-xs text-muted" title={a.login_email ?? ''}>{a.login_email ?? '—'}</span>
-                </div>
+                <td className={DS_TD}>
+                  <span className="font-mono text-[12px] text-muted" title={a.login_email ?? ''}>{a.login_email ?? '—'}</span>
+                </td>
                 {/* Today */}
-                <div className="flex items-center justify-start px-3 pb-1 font-mono text-xs sm:justify-end sm:border-r sm:px-2.5 sm:py-2" style={{ color: full ? TONE.warn : 'rgb(var(--muted))' }}>
-                  {a.orders_today} / {a.daily_order_cap}<span className="ml-1 sm:hidden"> today</span>
-                </div>
+                <td className={`${DS_TD} text-right`} style={{ color: full ? TONE.warn : undefined }}>
+                  {a.orders_today} / {a.daily_order_cap}
+                </td>
                 {/* Code / actions */}
-                <div className="flex items-center justify-start gap-1.5 px-3 pb-2.5 pt-0 sm:justify-end sm:px-2.5 sm:py-1.5" onClick={(e) => e.stopPropagation()} role="presentation">
+                <td className={`${DS_TD} text-right`} onClick={(e) => e.stopPropagation()}>
+                  <span className="inline-flex items-center justify-end gap-1.5">
                   {a.totp_enabled ? (
                     <>
                       <button
@@ -663,15 +670,18 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                       </button>
                     </>
                   ) : (
-                    <button type="button" className="h-8 border border-edge bg-raised px-2.5 font-mono text-xs text-muted hover:text-fg" onClick={() => setEditId(a.id)}>
+                    <button type="button" className="h-8 border border-edge bg-raised px-2.5 font-mono text-xs text-muted hover:text-fg" onClick={(e) => { e.stopPropagation(); setEditId(a.id); }}>
                       add code key
                     </button>
                   )}
-                </div>
-              </div>
+                  </span>
+                </td>
+              </tr>
 
               {isOpen ? (
-                <div className="border-t border-divider bg-raised/30 px-3 py-4 sm:px-6 sm:py-5">
+                <tr>
+                  <td colSpan={6} className="border-b border-line bg-raised/30 p-0">
+                <div className="px-3 py-4 sm:px-6 sm:py-5">
                   {/* One row of controls: the ordering switch, one Actions menu, and the live browser link when it is open. */}
                   <div className="mb-4 flex flex-wrap items-center gap-2.5">
                     {(a.stage ?? 'live') === 'archived' ? (
@@ -703,16 +713,30 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                         Move to live →
                       </button>
                     ) : (
-                      <button
-                        type="button"
-                        disabled={busy}
-                        aria-pressed={a.ordering_enabled !== false}
-                        className={btn}
-                        style={a.ordering_enabled === false ? { borderColor: TONE.warn, color: TONE.warn } : { borderColor: TONE.good, color: TONE.good }}
-                        onClick={() => void run(() => setOrdering(a.id, a.ordering_enabled === false))}
-                      >
-                        {a.ordering_enabled === false ? 'Ordering: OFF · checks only' : 'Ordering: ON'}
-                      </button>
+                      <div className="inline-flex items-center gap-2">
+                        <span className="font-mono text-xs text-muted">ordering</span>
+                        <div className="inline-flex overflow-hidden border border-edge" role="group" aria-label={`Ordering for ${a.label}`}>
+                          <button
+                            type="button"
+                            disabled={busy || a.ordering_enabled !== false}
+                            className="px-3.5 py-1.5 font-mono text-[12px] font-semibold disabled:cursor-default"
+                            style={a.ordering_enabled !== false ? { background: 'rgba(52,211,153,0.18)', color: 'rgb(52,211,153)' } : { color: 'rgb(var(--muted))' }}
+                            onClick={() => void run(() => setOrdering(a.id, true))}
+                          >
+                            ON
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy || a.ordering_enabled === false}
+                            className="border-l border-edge px-3.5 py-1.5 font-mono text-[12px] font-semibold disabled:cursor-default"
+                            style={a.ordering_enabled === false ? { background: 'rgba(250,204,21,0.18)', color: 'rgb(250,204,21)' } : { color: 'rgb(var(--muted))' }}
+                            onClick={() => void run(() => setOrdering(a.id, false))}
+                          >
+                            OFF
+                          </button>
+                        </div>
+                        {a.ordering_enabled === false ? <span className="font-mono text-[11px] text-muted">checks only</span> : null}
+                      </div>
                     )}
                     <select
                       aria-label={`Actions for ${a.label}`}
@@ -864,14 +888,6 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                         </button>
                       </div>
                       <div className="mt-3 flex items-center gap-3">
-                        <span className="font-mono text-xs text-muted">account type</span>
-                        <button type="button" disabled={busy} className={btn}
-                          style={a.non_prime ? { borderColor: TONE.warn, color: TONE.warn } : { borderColor: 'rgb(var(--line))', color: 'rgb(var(--muted))' }}
-                          onClick={() => void patch(a.id, { non_prime: !a.non_prime })}>
-                          {a.non_prime ? 'Non-Prime · only $35+ orders' : 'Prime · only under $35'}
-                        </button>
-                      </div>
-                      <div className="mt-3 flex items-center gap-3">
                         <label htmlFor={`ipt-${a.id}`} className="font-mono text-xs text-muted">ip target</label>
                         <input id={`ipt-${a.id}`} type="text" defaultValue={a.ip_target_location ?? ''} placeholder="e.g. California or Rocklin, CA" disabled={busy}
                           className={`${field} min-w-0`}
@@ -896,7 +912,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                       />
                       <div className="mt-3 flex items-center gap-2">
                         <span className="mr-auto font-mono text-xs text-muted">
-                          orders today {a.orders_today} of {a.daily_order_cap}
+                          max orders / day <span className="text-soft">· {a.orders_today} placed today</span>
                         </span>
                         <button
                           type="button"
@@ -921,29 +937,57 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                     </Panel>
                   </div>
 
+                  <div className="mt-4 border border-line bg-panel">
+                    <div className="border-b border-edge bg-raised px-3 py-2 font-mono text-[11px] font-bold uppercase tracking-wider text-muted">passwords</div>
+                    <div className="divide-y divide-divider">
+                      {/* Amazon password */}
+                      <div className="px-3 py-3">
+                        <div className="mb-2 flex items-center justify-between gap-2">
+                          <span className="min-w-0 truncate font-mono text-[11px] font-bold uppercase tracking-wide text-muted">Amazon{a.login_email ? ` · ${a.login_email}` : ''}</span>
+                          <span className="shrink-0 font-mono text-[11px]" style={{ color: a.password_set ? TONE.good : TONE.muted }}>{a.password_set ? 'saved' : 'not set'}</span>
+                        </div>
+                        {pw?.id === a.id ? (
+                          <div className="mb-2 flex flex-wrap items-center gap-2">
+                            <code className="min-w-0 flex-1 select-all break-all border border-divider bg-ink px-2 py-1 font-mono text-[13px] text-fg">{pw.value}</code>
+                            <button type="button" className={btn} onClick={async () => { try { await navigator.clipboard.writeText(pw.value); setPw({ ...pw, copied: true }); } catch { setError('Copy did not work. Select the text to copy it.'); } }}>{pw.copied ? 'Copied' : 'Copy'}</button>
+                            <button type="button" className={btn} onClick={() => setPw(null)}>Hide</button>
+                          </div>
+                        ) : null}
+                        <div className="flex flex-wrap items-center gap-2">
+                          {a.password_set && pw?.id !== a.id ? (
+                            <button type="button" className={btn} onClick={async () => { const v = await getAccountPassword(a.id); if (v != null) setPw({ id: a.id, value: v, copied: false }); else setError('The password could not be loaded. Try again.'); }}>Show</button>
+                          ) : null}
+                          <input ref={(el) => { amzPwRef.current[a.id] = el; }} type="text" autoComplete="off" placeholder={a.password_set ? 'new Amazon password' : 'set Amazon password'} className={`${field} min-w-0 flex-1`} />
+                          <button type="button" className={btnAccent} disabled={busy} onClick={() => { const el = amzPwRef.current[a.id]; const v = (el?.value ?? '').trim(); if (!v) { setError('Type a password first.'); return; } void run(async () => { const r = await setAccountPassword(a.id, v); if (r.ok && el) el.value = ''; return r; }); }}>Save</button>
+                        </div>
+                      </div>
+                      {/* Email password */}
+                      <div className="px-3 py-3">
+                        <div className="mb-2 flex items-center justify-between gap-2">
+                          <span className="font-mono text-[11px] font-bold uppercase tracking-wide text-muted">Email</span>
+                          <span className="shrink-0 font-mono text-[11px]" style={{ color: a.email_password_set ? TONE.good : TONE.muted }}>{a.email_password_set ? 'saved' : 'not set'}</span>
+                        </div>
+                        {epw?.id === a.id ? (
+                          <div className="mb-2 flex flex-wrap items-center gap-2">
+                            <code className="min-w-0 flex-1 select-all break-all border border-divider bg-ink px-2 py-1 font-mono text-[13px] text-fg">{epw.value}</code>
+                            <button type="button" className={btn} onClick={async () => { try { await navigator.clipboard.writeText(epw.value); setEpw({ ...epw, copied: true }); } catch { setError('Copy did not work. Select the text to copy it.'); } }}>{epw.copied ? 'Copied' : 'Copy'}</button>
+                            <button type="button" className={btn} onClick={() => setEpw(null)}>Hide</button>
+                          </div>
+                        ) : null}
+                        <div className="flex flex-wrap items-center gap-2">
+                          {a.email_password_set && epw?.id !== a.id ? (
+                            <button type="button" className={btn} onClick={async () => { const v = await getAccountEmailPassword(a.id); if (v != null) setEpw({ id: a.id, value: v, copied: false }); else setError('The email password could not be loaded. Try again.'); }}>Show</button>
+                          ) : null}
+                          <input ref={(el) => { emailPwRef.current[a.id] = el; }} type="text" autoComplete="off" placeholder={a.email_password_set ? 'new email password' : 'set email password'} className={`${field} min-w-0 flex-1`} />
+                          <button type="button" className={btnAccent} disabled={busy} onClick={() => { const el = emailPwRef.current[a.id]; const v = (el?.value ?? '').trim(); if (!v) { setError('Type a password first.'); return; } void run(async () => { const r = await setAccountEmailPassword(a.id, v); if (r.ok && el) el.value = ''; return r; }); }}>Save</button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
                   {a.hold_reason ? (
                     <div className="mt-3 border px-3 py-2 text-[13px]" style={{ borderColor: TONE.bad, color: TONE.bad }}>
                       Amazon: {a.hold_reason}
-                    </div>
-                  ) : null}
-                  {pw?.id === a.id ? (
-                    <div className="mt-3 flex flex-wrap items-center gap-3 border border-divider bg-raised px-3 py-2">
-                      <span className="font-mono text-xs text-muted">{a.login_email}</span>
-                      <code className="min-w-0 flex-1 select-all break-all font-mono text-[14px] text-fg">{pw.value}</code>
-                      <button
-                        type="button"
-                        className={btnAccent}
-                        onClick={async () => {
-                          try {
-                            await navigator.clipboard.writeText(pw.value);
-                            setPw({ ...pw, copied: true });
-                          } catch {
-                            setError('Copy did not work. Press and hold the password to copy it.');
-                          }
-                        }}
-                      >
-                        {pw.copied ? 'Copied' : 'Copy'}
-                      </button>
                     </div>
                   ) : null}
                   {logs?.id === a.id ? (
@@ -972,17 +1016,24 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                     </div>
                   ) : null}
                 </div>
+                  </td>
+                </tr>
               ) : null}
-            </div>
+            </Fragment>
           );
         })}
         {rows.length === 0 ? (
-          <div className="px-5 py-12 text-center font-mono text-[13px] text-muted">
-            {data.accounts.length === 0 ? 'no accounts yet. add your first one with Add account.' : 'no accounts in this view.'}
-          </div>
+          <tr>
+            <td colSpan={6} className="px-5 py-12 text-center font-mono text-[13px] text-muted">
+              {data.accounts.length === 0 ? 'no accounts yet. add your first one with Add account.' : 'no accounts in this view.'}
+            </td>
+          </tr>
         ) : null}
-        {pager}
+                    </tbody>
+                  </table>
                 </div>
+                {pager}
+                </>
               ) : null}
             </div>
           );
