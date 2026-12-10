@@ -139,7 +139,7 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
 
   return (
     <>
-      <PageHead title="Funding" />
+      <PageHead title="Funding" hint={`${s.total_cards} card${s.total_cards === 1 ? '' : 's'} · ${money2(s.new_balance)} new balance`} />
       <ErrorNote message={error} />
 
       <section aria-label="Funding totals" className="mb-4 flex flex-wrap gap-3">
