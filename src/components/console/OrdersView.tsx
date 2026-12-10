@@ -361,16 +361,16 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                 <td className={`${DS_TD} font-mono text-muted`}>{o.account_label ?? '—'}</td>
                 <td className={DS_TD}>
                   <span
-                    className="inline-block px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wide"
+                    className="inline-block border px-2 py-0.5 font-mono text-[10px] font-bold uppercase"
                     title={[o.return_state === 'in_progress' ? 'Return in progress — DiceDrop is watching Amazon' : o.return_state === 'completed' ? 'Return received / refunded' : note].filter(Boolean).join('')}
                     style={
                       needsHelp(o)
-                        ? { background: '#f59e0b', color: '#1c1917' }
+                        ? { borderColor: 'rgba(245,158,11,0.5)', background: 'rgba(245,158,11,0.14)', color: '#f59e0b' }
                         : o.return_state === 'in_progress'
-                          ? { background: '#f59e0b', color: '#1c1917' }
+                          ? { borderColor: 'rgba(245,158,11,0.5)', background: 'rgba(245,158,11,0.14)', color: '#f59e0b' }
                           : o.return_state === 'completed'
-                            ? { background: 'rgba(74,222,128,0.18)', color: '#4ade80' }
-                            : { background: pill.bg, color: pill.fg }
+                            ? { borderColor: 'rgba(74,222,128,0.5)', background: 'rgba(74,222,128,0.14)', color: '#4ade80' }
+                            : { borderColor: pill.fg, background: pill.bg, color: pill.fg }
                     }
                   >
                     {needsHelp(o) ? 'help' : o.return_state === 'in_progress' ? 'return' : o.return_state === 'completed' ? 'returned' : o.status}

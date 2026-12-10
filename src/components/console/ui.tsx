@@ -22,6 +22,24 @@ export const fieldSq = 'h-8 w-full border border-edge bg-ink px-2.5 text-[12px] 
 
 export type HeadStat = { label: string; value: string; hint?: string; tone?: 'good' | 'bad' | 'warn' | 'accent' };
 
+// Universal status chip (the Funding card style): square, bordered, tinted bg, bold uppercase.
+export const CHIP = 'inline-block border px-2 py-0.5 font-mono text-[10px] font-bold uppercase';
+export type ChipTone = 'good' | 'warn' | 'bad' | 'accent' | 'muted';
+export function statusChipClasses(tone: ChipTone): string {
+  switch (tone) {
+    case 'good':
+      return 'border-good/45 bg-good/10 text-good';
+    case 'warn':
+      return 'border-warn/45 bg-warn/10 text-warn';
+    case 'bad':
+      return 'border-bad/45 bg-bad/10 text-bad';
+    case 'accent':
+      return 'border-accent/45 bg-accent/10 text-accent';
+    default:
+      return 'border-line bg-raised text-muted';
+  }
+}
+
 // Gift-card status tag colors: new=green, assigned=blue, used/spent=grey, lost=red.
 export function cardStatusClasses(status: string): string {
   switch (status) {
