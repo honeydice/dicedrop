@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { money, timeAgo } from '@/lib/format';
 import type { OpsOrder, OpsOrders, OrderStatus } from '@/lib/types';
 import { Badge, btn, btnAccent, Card, ErrorNote, field, label, PageHead, Tile } from './ui';
@@ -42,6 +42,12 @@ const TABS: { id: TabId; label: string; dot: string }[] = [
   { id: 'issue', label: 'Issues', dot: PILL.issue.bg },
 ];
 
+// Datasheet grid — Access-style blocky table: raised sticky headers, hard gridlines.
+const DS_TH = 'sticky top-0 z-[1] bg-panel p-0';
+const DS_TH_INNER =
+  'block px-2.5 py-2 text-left text-[11px] font-bold text-soft bg-panel border-r border-line border-b border-edge shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]';
+const DS_TD = 'px-2.5 py-2 border-b border-line border-r border-divider text-[12px] align-middle';
+
 /** Amazon's "I am human" box: nothing is wrong with the order, a person just has to tick it. Shown as HELP, and clients are not told. */
 function needsHelp(o: OpsOrder): boolean {
   return o.status === 'issue' && o.issue_reason === 'Human check';
@@ -74,15 +80,6 @@ const EMPTY: OpsOrders = {
   pending_tax: 0,
   clients: [],
 };
-
-/** Amazon words its estimate as "Arriving December 10 - December 21". Keep just the date part. */
-/** "eIS C/O Daniela Fernandez Cuellar" -> "Daniela Fernandez Cuellar"; long names keep first and last. */
-function shortName(name: string): string {
-  const clean = name.replace(/^.*\bC\/O\s+/i, '').replace(/\s+/g, ' ').trim();
-  const parts = clean.split(' ');
-  const short = parts.length > 2 ? `${parts[0]} ${parts[parts.length - 1]}` : clean;
-  return short.replace(/\b([A-Za-z])([A-Za-z']*)/g, (_, a: string, b: string) => a.toUpperCase() + b.toLowerCase());
-}
 
 /** The first part of a listing title: up to the first separator, at most 48 characters. */
 function shortTitle(title: string): string {
@@ -385,13 +382,27 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
         title={`GET /orders${[showHidden ? 'hidden=1' : '', tab === 'all' ? '' : `status=${tab}`, clientName ? `client=${clientName}` : ''].filter(Boolean).map((p, i) => (i === 0 ? `?${p}` : `&${p}`)).join('')}`}
         right={<Badge>{rows.length}</Badge>}
       >
+        <div className="overflow-x-auto border-t border-line bg-ink shadow-[inset_0_1px_3px_rgba(0,0,0,0.35)]">
+          <table className="w-full border-separate border-spacing-0" style={{ minWidth: '880px' }}>
+            <thead>
+              <tr>
+                <th className={DS_TH}><span className={DS_TH_INNER}>Order</span></th>
+                <th className={DS_TH}><span className={DS_TH_INNER}>Store</span></th>
+                <th className={DS_TH}><span className={DS_TH_INNER}>Item</span></th>
+                <th className={DS_TH}><span className={DS_TH_INNER}>Account</span></th>
+                <th className={DS_TH}><span className={DS_TH_INNER}>Status</span></th>
+                <th className={DS_TH}><span className={DS_TH_INNER}>Amazon #</span></th>
+                <th className={DS_TH}><span className={DS_TH_INNER}>Cost</span></th>
+                <th className={DS_TH}><span className={DS_TH_INNER}>Placed</span></th>
+                <th className={DS_TH}><span className={DS_TH_INNER}>Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
         {shown.map((o) => {
           const look = LOOK[o.status] ?? LOOK.pending;
           const pill = PILL[o.status] ?? PILL.pending;
           const isOpen = open === o.id;
           const fresh = now !== null && now - new Date(o.updated_at).getTime() < 60000;
-          const cogs = o.checkout?.items ?? null;
-          const fees = o.checkout?.tax != null || o.checkout?.shipping != null ? Number(o.checkout?.tax ?? 0) + Number(o.checkout?.shipping ?? 0) : null;
           const total = o.buy_cost ?? o.checkout?.total ?? null;
           const window_ = o.checkout?.delivery_estimate ? expected(o.checkout.delivery_estimate) : '';
           const shipping = [o.carrier, o.tracking_number].filter(Boolean).join(' ');
@@ -410,89 +421,81 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                         ? (now && new Date(o.auto_order_at).getTime() > now ? `Auto-order in ${Math.max(1, Math.ceil((new Date(o.auto_order_at).getTime() - now) / 1000))}s` : 'Auto-order · waiting for an account')
                         : '';
           return (
-            <div key={o.id} className="border-b border-divider last:border-b-0" style={fresh ? { background: look.bg } : undefined}>
-              <button
-                type="button"
+            <Fragment key={o.id}>
+              <tr
                 aria-expanded={isOpen}
                 onClick={() => setOpen(isOpen ? '' : o.id)}
-                className="flex min-h-[38px] w-full flex-wrap items-center gap-x-3 gap-y-1 bg-transparent px-3 py-2 text-left font-mono text-xs hover:bg-raised/60 sm:flex-nowrap sm:px-4 sm:py-1.5"
+                className="cursor-pointer bg-ink even:bg-panel/40 hover:bg-raised"
+                style={fresh ? { background: look.bg } : undefined}
               >
-                <span className="w-[84px] shrink-0 truncate text-accent">{o.dd_number}</span>
-                <span
-                  className="w-[78px] shrink-0 rounded px-1.5 py-[3px] text-center text-[11px] font-semibold uppercase tracking-wide sm:w-[82px] sm:px-2"
-                  title={o.return_state === 'in_progress' ? 'Return in progress — DiceDrop is watching Amazon' : o.return_state === 'completed' ? 'Return received / refunded' : undefined}
-                  style={
-                    needsHelp(o)
-                      ? { background: '#f59e0b', color: '#1c1917' }
-                      : o.return_state === 'in_progress'
-                        ? { background: '#f59e0b', color: '#1c1917' }
-                        : o.return_state === 'completed'
-                          ? { background: 'rgba(74,222,128,0.18)', color: '#4ade80' }
-                          : { background: pill.bg, color: pill.fg }
-                  }
-                >
-                  {needsHelp(o) ? 'help' : o.return_state === 'in_progress' ? 'return' : o.return_state === 'completed' ? 'returned' : o.status}
-                </span>
-                <span className="w-[42px] shrink-0 tabular-nums text-muted" title={now ? new Date(o.updated_at).toLocaleString() : undefined}>
-                  {now ? new Date(o.updated_at).toLocaleDateString(undefined, { month: 'numeric', day: 'numeric' }) : ' '}
-                </span>
-                <span className="hidden w-[150px] shrink-0 truncate text-fg sm:block">{o.order_number}</span>
-                {(() => {
-                  const mk = (o.marketplace ?? 'amazon').toLowerCase();
-                  const map: Record<string, [string, string, string]> = {
-                    amazon: ['AMZ', 'rgba(245,158,11,0.18)', '#f59e0b'],
-                    walmart: ['WMT', 'rgba(37,99,235,0.20)', '#3b82f6'],
-                    tiktok: ['TTK', 'rgba(168,85,247,0.20)', '#a855f7'],
-                  };
-                  const [txt, bg, fg] = map[mk] ?? [mk.slice(0, 3).toUpperCase(), 'var(--chip)', 'rgb(var(--muted))'];
-                  return (
-                    <span className="hidden w-[38px] shrink-0 rounded px-1 py-[2px] text-center text-[10px] font-bold sm:inline-block" style={{ background: bg, color: fg }}>
-                      {txt}
-                    </span>
-                  );
-                })()}
-                <span className="hidden w-[76px] shrink-0 truncate text-muted md:block">{o.account_label ?? '—'}</span>
-                <span className="hidden w-[160px] shrink-0 truncate text-soft sm:block" title={o.ship_name ?? o.buyer_name ?? ''}>
-                  {shortName(o.ship_name ?? o.buyer_name ?? '')}
-                </span>
-                <span className="hidden min-w-0 flex-1 truncate text-muted sm:block" title={o.title ?? o.asin ?? ''}>
+                <td className={`${DS_TD} whitespace-nowrap font-mono text-accent`}>{o.dd_number}</td>
+                <td className={`${DS_TD} font-mono text-soft`}>{o.store_code ?? '—'}</td>
+                <td className={`${DS_TD} max-w-[280px] truncate`} title={o.title ?? o.asin ?? ''}>
                   {shortTitle(o.title ?? o.asin ?? 'Untitled item')}
                   {o.quantity > 1 ? ` ×${o.quantity}` : ''}
                   {o.stuck ? <span className="ml-2 text-warn">· stuck</span> : null}
-                  {o.cancel_requested ? <span className="ml-2 text-warn">· cancel requested</span> : null}
-                </span>
-                <span
-                  className="hidden w-[240px] shrink-0 truncate text-[12px] font-semibold md:block"
-                  style={{ color: o.return_state === 'in_progress' ? '#f59e0b' : o.return_state === 'completed' ? '#4ade80' : needsHelp(o) ? '#f59e0b' : o.status === 'issue' ? '#ef4444' : look.fg }}
-                  title={[o.return_state === 'in_progress' ? 'Return in progress' : o.return_state === 'completed' ? 'Return completed' : note, o.status === 'shipped' ? shipping : ''].filter(Boolean).join(' · ')}
-                >
-                  {o.return_state === 'in_progress' ? 'Return in progress' : o.return_state === 'completed' ? 'Return completed' : note}
-                </span>
-                <span className="hidden w-[96px] shrink-0 text-right tabular-nums text-muted lg:block">
-                  cogs <span className="text-fg">{money(cogs)}</span>
-                </span>
-                <span className="hidden w-[90px] shrink-0 text-right tabular-nums text-muted lg:block">
-                  fees <span className="text-fg">{money(fees)}</span>
-                </span>
-                <span className="ml-auto shrink-0 text-right tabular-nums text-muted sm:ml-0 sm:w-[104px]">
-                  <span className="hidden sm:inline">total </span>
-                  <span className="font-semibold text-fg">{money(total)}</span>
-                </span>
-                <span className="w-[50px] shrink-0 text-right tabular-nums text-muted sm:w-[62px]">{now ? timeAgo(o.updated_at, now) : ' '}</span>
-                <span className="basis-full truncate text-soft sm:hidden">
-                  {shortName(o.ship_name ?? o.buyer_name ?? '')}
-                  <span className="text-muted"> · {shortTitle(o.title ?? o.asin ?? 'Untitled item')}{o.quantity > 1 ? ` ×${o.quantity}` : ''}</span>
-                </span>
-                {note || o.stuck ? (
-                  <span className="basis-full truncate text-[12px] font-semibold sm:hidden" style={{ color: needsHelp(o) ? '#f59e0b' : o.status === 'issue' ? '#ef4444' : look.fg }}>
-                    {note}
-                    {o.stuck ? <span className="text-warn">{note ? ' · ' : ''}stuck</span> : null}
+                  {o.cancel_requested ? <span className="ml-2 text-warn">· cancel req</span> : null}
+                </td>
+                <td className={`${DS_TD} font-mono text-muted`}>{o.account_label ?? '—'}</td>
+                <td className={DS_TD}>
+                  <span
+                    className="inline-block px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wide"
+                    title={[o.return_state === 'in_progress' ? 'Return in progress — DiceDrop is watching Amazon' : o.return_state === 'completed' ? 'Return received / refunded' : note].filter(Boolean).join('')}
+                    style={
+                      needsHelp(o)
+                        ? { background: '#f59e0b', color: '#1c1917' }
+                        : o.return_state === 'in_progress'
+                          ? { background: '#f59e0b', color: '#1c1917' }
+                          : o.return_state === 'completed'
+                            ? { background: 'rgba(74,222,128,0.18)', color: '#4ade80' }
+                            : { background: pill.bg, color: pill.fg }
+                    }
+                  >
+                    {needsHelp(o) ? 'help' : o.return_state === 'in_progress' ? 'return' : o.return_state === 'completed' ? 'returned' : o.status}
                   </span>
-                ) : null}
-              </button>
+                </td>
+                <td className={`${DS_TD} font-mono text-[11px] text-muted`}>{o.amazon_order_id ?? '—'}</td>
+                <td className={`${DS_TD} whitespace-nowrap text-right font-mono tabular-nums`}>{money(total)}</td>
+                <td className={`${DS_TD} whitespace-nowrap font-mono text-muted`}>
+                  {now ? new Date(o.placed_at ?? o.created_at ?? o.updated_at).toLocaleDateString(undefined, { month: 'numeric', day: 'numeric' }) : ' '}
+                </td>
+                <td className={`${DS_TD} whitespace-nowrap`} onClick={(e) => e.stopPropagation()}>
+                  {(['retry', 'hold', 'cancel'] as Action[])
+                    .filter((a) => allowed(o, a))
+                    .map((a) => (
+                      <button
+                        key={a}
+                        type="button"
+                        disabled={busy === o.id}
+                        onClick={() => {
+                          if (a === 'cancel' && o.amazon_order_id && confirmCancel !== o.id) {
+                            setConfirmCancel(o.id);
+                            setTimeout(() => setConfirmCancel((c) => (c === o.id ? '' : c)), 6000);
+                            return;
+                          }
+                          setConfirmCancel('');
+                          void act(o, a);
+                        }}
+                        className={`mr-1 border bg-raised px-2 py-1 font-mono text-[11px] disabled:cursor-not-allowed disabled:opacity-40 ${a === 'cancel' ? 'border-dangerline text-bad' : 'border-edge text-soft hover:text-fg'}`}
+                      >
+                        {a === 'cancel' && confirmCancel === o.id ? 'confirm' : a}
+                      </button>
+                    ))}
+                  <button
+                    type="button"
+                    onClick={() => setOpen(isOpen ? '' : o.id)}
+                    aria-label={isOpen ? 'Collapse' : 'Expand'}
+                    className="border border-edge bg-raised px-2 py-1 font-mono text-[11px] text-muted hover:text-fg"
+                  >
+                    {isOpen ? '▴' : '▾ open'}
+                  </button>
+                </td>
+              </tr>
 
               {isOpen ? (
-                <div className="border-t border-divider px-3 pb-4 pt-3 sm:px-5 sm:pl-[46px]">
+                <tr>
+                  <td colSpan={9} className="border-b border-line bg-panel/50 p-0">
+                    <div className="px-3 pb-4 pt-3 sm:px-5">
                   {o.issue_reason || o.run_note ? (
                     <div className="mb-3 rounded-lg border border-line bg-raised p-3">
                       <div className="mb-1 font-mono text-xs text-muted">status</div>
@@ -667,17 +670,23 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                       {o.hidden_at ? 'unhide' : 'hide'}
                     </button>
                   </div>
-                </div>
+                    </div>
+                  </td>
+                </tr>
               ) : null}
-            </div>
+            </Fragment>
           );
         })}
-
-        {rows.length === 0 ? (
-          <div className="px-5 py-12 text-center font-mono text-[13px] text-muted">
-            {data.orders.length === 0 ? 'no orders yet. they appear here the moment a client sends one.' : 'no orders match.'}
-          </div>
-        ) : null}
+              {rows.length === 0 ? (
+                <tr>
+                  <td colSpan={9} className="px-5 py-12 text-center font-mono text-[13px] text-muted">
+                    {data.orders.length === 0 ? 'no orders yet. they appear here the moment a client sends one.' : 'no orders match.'}
+                  </td>
+                </tr>
+              ) : null}
+            </tbody>
+          </table>
+        </div>
         {pager}
       </Card>
     </>
