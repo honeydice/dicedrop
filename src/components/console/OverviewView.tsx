@@ -20,7 +20,7 @@ export function OverviewView({ initial, initialError }: { initial: OpsOverview |
   if (!data) {
     return (
       <>
-        <PageHead title="Overview" />
+        <PageHead title="Dashboard" />
         <ErrorNote message={error || 'Loading.'} />
       </>
     );
@@ -52,7 +52,7 @@ export function OverviewView({ initial, initialError }: { initial: OpsOverview |
 
   return (
     <>
-      <PageHead title="Overview" hint="The health of the whole system, refreshed every 10 seconds." />
+      <PageHead title="Dashboard" hint="The health of the whole system, refreshed every 10 seconds." />
       <ErrorNote message={error} />
 
       <div
@@ -98,6 +98,17 @@ export function OverviewView({ initial, initialError }: { initial: OpsOverview |
           hint={`${data.accounts.attention} need attention · ${data.accounts.unassigned} unassigned`}
           tone={data.accounts.attention > 0 ? 'warn' : data.accounts.ready > 0 ? 'good' : undefined}
         />
+      </section>
+
+      <div className="mb-2 flex items-center gap-2 font-mono text-[12px] text-muted">
+        <span>gift-card ledger</span>
+        <span className="rounded bg-raised px-1.5 py-0.5 text-[10px] text-muted">wiring next</span>
+      </div>
+      <section aria-label="Gift-card ledger" className="mb-5 flex flex-wrap gap-3">
+        <Tile label="Unused pool" value="—" hint="cards ready to load" />
+        <Tile label="On-account bal." value="—" hint="redeemed, unspent" />
+        <Tile label="Redeemed today" value="—" hint="cards loaded" />
+        <Tile label="Dust" value="—" hint="small stranded balances" />
       </section>
 
       <div className="mb-5">

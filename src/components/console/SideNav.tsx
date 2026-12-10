@@ -4,11 +4,11 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 const ITEMS = [
-  { href: '/dashboard', label: 'Overview' },
+  { href: '/dashboard', label: 'Dashboard' },
   { href: '/orders', label: 'Orders' },
-  { href: '/clients', label: 'Clients' },
   { href: '/accounts', label: 'Accounts' },
   { href: '/vps', label: 'VPS' },
+  { href: '/clients', label: 'Clients' },
   { href: '/settings', label: 'Settings' },
 ];
 
