@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { clearHold, createBrowsers, setAllWarmup, removeAccount, setOrdering, setAccountEngine, setAccountStage, setIpGate, setAccountIpGate, setIpTarget, requestIpCheck, setLiveBrowser, getAccountLog, getAccountPassword, getAccountEmailPassword, setAccountPassword, setAccountEmailPassword, getAllAccountLogs, type AllAccessLine, getSnapshot, requestSignin, setWarmup, updateAccount, type AccessLine, type AccountPatch, type Result } from '@/app/(console)/actions';
+import { clearHold, createBrowsers, setAllWarmup, removeAccount, setOrdering, setAccountEngine, setAccountStage, setIpGate, setAccountIpGate, setIpTarget, requestIpCheck, getAccountPassword, getAccountEmailPassword, setAccountPassword, setAccountEmailPassword, getAllAccountLogs, type AllAccessLine, requestSignin, setWarmup, updateAccount, type AccountPatch, type Result } from '@/app/(console)/actions';
 import { cardLabel, money, timeAgo } from '@/lib/format';
 import type { OpsAccount, OpsAccounts, OpsDataUsage } from '@/lib/types';
 import { AccessHead, Badge, btn as laneBtn, btnAccent as laneBtnAccent, btnSq as btn, btnAccentSq as btnAccent, Dot, ErrorNote, fieldSq as field, sessionLabel, TONE } from './ui';
@@ -130,6 +130,9 @@ const DS_TH = 'sticky top-0 z-[1] bg-panel p-0';
 const DS_TH_INNER =
   'block px-2.5 py-2 text-left text-[11px] font-bold text-soft bg-panel border-r border-line border-b border-edge shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]';
 const DS_TD = 'px-2.5 py-2 border-b border-line border-r border-divider text-[12px] align-middle whitespace-nowrap';
+// Custom Access-style dropdown menu (replaces the OS-native <select> so it matches the UI).
+const MI = 'flex w-full items-center justify-between gap-3 px-3 py-2 text-left font-mono text-[12px] text-fg hover:bg-raised disabled:cursor-not-allowed disabled:opacity-40';
+const MH = 'px-3 pt-2.5 pb-1 font-mono text-[10px] font-bold uppercase tracking-wide text-muted';
 
 function fmtBytes(n: number): string {
   const b = Number(n) || 0;
@@ -156,11 +159,10 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
   const [editId, setEditId] = useState('');
-  const [shot, setShot] = useState<{ label: string; taken_at: string; note: string | null; image: string } | null>(null);
   const [copied, setCopied] = useState('');
-  const [logs, setLogs] = useState<{ id: string; lines: AccessLine[] | null } | null>(null);
   const [pw, setPw] = useState<{ id: string; value: string; copied: boolean } | null>(null);
   const [epw, setEpw] = useState<{ id: string; value: string; copied: boolean } | null>(null);
+  const [menuId, setMenuId] = useState('');
   const amzPwRef = useRef<Record<string, HTMLInputElement | null>>({});
   const emailPwRef = useRef<Record<string, HTMLInputElement | null>>({});
   const [allLogs, setAllLogs] = useState<{ reason: string; lines: AllAccessLine[] | null } | null>(null);
@@ -384,23 +386,6 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
         </div>
       ) : null}
 
-      {shot ? (
-        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 p-4 sm:p-10" onMouseDown={(e) => e.target === e.currentTarget && setShot(null)}>
-          <div role="dialog" aria-modal="true" aria-label={`Last screenshot for ${shot.label}`} className="w-full max-w-5xl overflow-hidden rounded-2xl border border-line bg-panel">
-            <div className="flex items-center justify-between gap-3 border-b border-line bg-raised px-5 py-3">
-              <div className="font-mono text-[13px] text-muted">
-                screenshot · {shot.label} · {new Date(shot.taken_at).toLocaleString()}
-                {shot.note ? ` · ${shot.note}` : ''}
-              </div>
-              <button type="button" className="min-h-[44px] bg-transparent px-2 font-mono text-[13px] text-muted hover:text-fg" onClick={() => setShot(null)}>
-                close
-              </button>
-            </div>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`data:image/jpeg;base64,${shot.image}`} alt={`What the worker saw on ${shot.label}`} className="block w-full" />
-          </div>
-        </div>
-      ) : null}
 
       <div role="tablist" aria-label="Account lane" className="mb-5 flex gap-2">
         {([['live', 'Active accounts', liveCount], ['warmup', 'Warm up', warmupCount], ['archived', 'Trash', archivedCount]] as [typeof view, string, number][]).map(([v, label, n]) => (
@@ -573,6 +558,10 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
           const isOpen = open.has(a.id);
           const full = Number(a.orders_today) >= Number(a.daily_order_cap);
           const st = signIn(a);
+          const paused = a.status === 'paused';
+          const warming = isWarming(a);
+          const statusText = paused ? 'Paused' : warming ? 'Warm Up Mode' : st.text;
+          const statusColor = paused ? 'rgb(var(--muted))' : warming ? TONE.good : st.color;
           const toggle = () => setOpen((prev) => { const n = new Set(prev); if (n.has(a.id)) n.delete(a.id); else n.add(a.id); return n; });
           return (
             <Fragment key={a.id}>
@@ -583,12 +572,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                     <span aria-hidden="true" className="w-3 shrink-0 font-mono text-[11px] text-muted">{isOpen ? '▾' : '▸'}</span>
                     <Dot color={st.color} />
                     <span className="shrink-0 font-mono text-[13px] font-medium text-fg">{a.label}</span>
-                    <span
-                      className="shrink-0 rounded px-1.5 py-px font-mono text-[10px] font-semibold"
-                      style={a.country === 'il'
-                        ? { background: 'rgba(37,99,235,0.20)', color: 'rgb(96,165,250)' }
-                        : { background: 'rgba(96,165,250,0.12)', color: 'rgb(147,197,253)' }}
-                    >
+                    <span className="shrink-0 border border-edge px-1.5 py-px font-mono text-[10px] font-semibold text-muted">
                       {a.country === 'il' ? 'ISRAEL' : 'US'}
                     </span>
                     {(() => {
@@ -617,8 +601,8 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                 </td>
                 {/* Status */}
                 <td className={DS_TD}>
-                  <span className="font-mono text-[12px]" style={{ color: st.color }} title={st.text}>
-                    {st.text}{a.current_order ? ` · placing ${a.current_order}` : ''}
+                  <span className="font-mono text-[12px]" style={{ color: statusColor }} title={statusText}>
+                    {statusText}{a.current_order ? ` · placing ${a.current_order}` : ''}
                   </span>
                 </td>
                 {/* Box */}
@@ -738,96 +722,65 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                         {a.ordering_enabled === false ? <span className="font-mono text-[11px] text-muted">checks only</span> : null}
                       </div>
                     )}
-                    <select
-                      aria-label={`Actions for ${a.label}`}
-                      disabled={busy}
-                      className={`${btnAccent} max-w-[230px]`}
-                      value=""
-                      onChange={async (e) => {
-                        const choice = e.target.value;
-                        e.target.value = '';
-                        if (choice === 'edit') setEditId(a.id);
-                        else if (choice === 'signin') void run(() => requestSignin(a.id));
-                        else if (choice === 'browser') void run(() => setLiveBrowser(a.id, !a.browser_state));
-                        else if (choice === 'pause') void patch(a.id, { status: a.status === 'paused' ? 'active' : 'paused' });
-                        else if (choice === 'hold') void run(() => clearHold(a.id));
-                        else if (choice === 'tolive') void run(() => setAccountStage(a.id, 'live'));
-                        else if (choice === 'towarmup') void run(() => setAccountStage(a.id, 'warmup'));
-                        else if (choice === 'toarchived') { if (window.confirm(`Move ${a.label} to Trash? It stops all activity but is kept so you can restore it.`)) void run(() => setAccountStage(a.id, 'archived')); }
-                        else if (choice.startsWith('warm:')) void run(() => setWarmup(a.id, Number(choice.slice(5))));
-                        else if (choice === 'kameleo') void run(() => setAccountEngine(a.id, 'kameleo', ''));
-                        else if (choice === 'multilogin') {
-                          const name = window.prompt('Name of this account\'s profile in Multilogin (exactly as it shows there):', a.mlx_profile ?? a.label);
-                          if (name && name.trim()) void run(() => setAccountEngine(a.id, 'multilogin', name.trim()));
-                        } else if (choice === 'logs') {
-                          if (logs?.id === a.id) return setLogs(null);
-                          setLogs({ id: a.id, lines: null });
-                          const lines = await getAccountLog(a.id);
-                          if (lines) setLogs({ id: a.id, lines });
-                          else {
-                            setLogs(null);
-                            setError('The log could not be loaded. Try again.');
-                          }
-                        } else if (choice === 'shot') {
-                          const result = await getSnapshot(a.id);
-                          if (result) setShot({ label: a.label, ...result });
-                          else setError('That screenshot could not be loaded. Try again.');
-                        } else if (choice === 'pw') {
-                          if (pw?.id === a.id) return setPw(null);
-                          const value = await getAccountPassword(a.id);
-                          if (value) setPw({ id: a.id, value, copied: false });
-                          else setError('The password could not be loaded. Try again.');
-                        } else if (choice === 'remove') {
-                          if (window.confirm(`Remove ${a.label} from DiceDrop? Its saved password, logs and screenshots are deleted. Its orders stay in the Orders list.`)) {
-                            void run(() => removeAccount(a.id));
-                          }
-                        }
-                      }}
-                    >
-                      <option value="">Actions</option>
-                      <option value="edit">Edit details</option>
-                      <option value="signin" disabled={Boolean(a.signin_requested_at) || a.box_online !== true}>
-                        {a.signin_requested_at ? 'Signing in…' : a.session_state === 'signed_in' ? 'Check sign-in' : 'Sign in now'}
-                      </option>
-                      <option value="browser" disabled={!a.browser_state && a.box_online !== true}>
-                        {a.browser_state === 'open' ? 'Close browser' : a.browser_state ? 'Cancel opening the browser' : 'Open browser (use by hand)'}
-                      </option>
-                      <option value="logs">{logs?.id === a.id ? 'Hide logs' : 'Logs'}</option>
-                      {a.snapshot_at ? <option value="shot">Last screenshot</option> : null}
-                      {a.password_set ? <option value="pw">{pw?.id === a.id ? 'Hide password' : 'Show password'}</option> : null}
-                      <optgroup label={isWarming(a) ? 'Warm-up (on)' : 'Warm-up'}>
-                        {[1, 2, 3, 5, 7].map((d) => (
-                          <option key={d} value={`warm:${d}`}>
-                            Warm up {d} day{d === 1 ? '' : 's'}
-                          </option>
-                        ))}
-                        {isWarming(a) ? <option value="warm:0">Turn warm-up off</option> : null}
-                      </optgroup>
-                      <optgroup label={a.engine === 'multilogin' ? 'Browser: Multilogin' : 'Browser: Kameleo'}>
-                        <option value="multilogin">{a.engine === 'multilogin' ? 'Change Multilogin profile' : 'Switch to Multilogin'}</option>
-                      </optgroup>
-                      <optgroup label="Account">
-                        {(a.stage ?? 'live') === 'archived' ? (
-                          <>
-                            <option value="tolive">Restore to live</option>
-                            <option value="towarmup">Restore to warm up</option>
-                          </>
-                        ) : (a.stage ?? 'live') === 'warmup' ? (
-                          <>
-                            <option value="tolive">Move to live (allow orders)</option>
-                            <option value="toarchived">Move to Trash</option>
-                          </>
-                        ) : (
-                          <>
-                            <option value="towarmup">Move to warm up (browse only)</option>
-                            <option value="toarchived">Move to Trash</option>
-                          </>
-                        )}
-                        {a.hold_reason ? <option value="hold">Account verified · clear hold</option> : null}
-                        <option value="pause">{a.status === 'paused' ? 'Resume account' : 'Pause account (nothing opens it)'}</option>
-                        <option value="remove">Remove account</option>
-                      </optgroup>
-                    </select>
+                    <div className="relative">
+                      <button
+                        type="button"
+                        aria-haspopup="menu"
+                        aria-expanded={menuId === a.id}
+                        disabled={busy}
+                        className={`${btnAccent} max-w-[230px]`}
+                        onClick={() => setMenuId(menuId === a.id ? '' : a.id)}
+                      >
+                        Actions<span aria-hidden="true" className="ml-2 text-[10px]">▾</span>
+                      </button>
+                      {menuId === a.id ? (
+                        <>
+                          <div className="fixed inset-0 z-40" onClick={() => setMenuId('')} role="presentation" />
+                          <div role="menu" className="absolute left-0 z-50 mt-1 min-w-[244px] border border-line bg-panel py-1 shadow-[0_10px_28px_rgba(0,0,0,0.45)]">
+                            <button type="button" role="menuitem" className={MI} onClick={() => { setMenuId(''); setEditId(a.id); }}>Edit details</button>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              className={MI}
+                              disabled={Boolean(a.signin_requested_at) || a.box_online !== true}
+                              onClick={() => { setMenuId(''); void run(() => requestSignin(a.id)); }}
+                            >
+                              {a.signin_requested_at ? 'Signing in…' : a.session_state === 'signed_in' ? 'Check sign-in' : 'Sign in now'}
+                            </button>
+
+                            <div className="my-1 border-t border-divider" />
+                            <button type="button" role="menuitem" className={MI} onClick={() => { setMenuId(''); void run(() => setWarmup(a.id, warming ? 0 : 365)); }}>
+                              <span>Warm-Up Mode</span>
+                              <span className="font-mono text-[11px]" style={{ color: warming ? TONE.good : 'rgb(var(--muted))' }}>{warming ? 'ON' : 'OFF'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              className={MI}
+                              onClick={() => {
+                                setMenuId('');
+                                const name = window.prompt('Name of this account\'s profile in Multilogin (exactly as it shows there):', a.mlx_profile ?? a.label);
+                                if (name && name.trim()) void run(() => setAccountEngine(a.id, 'multilogin', name.trim()));
+                              }}
+                            >
+                              {a.engine === 'multilogin' ? 'Change Multilogin profile' : 'Switch to Multilogin'}
+                            </button>
+
+                            <div className="my-1 border-t border-divider" />
+                            <div className={MH}>Account</div>
+                            {(a.stage ?? 'live') === 'archived' ? (
+                              <button type="button" role="menuitem" className={`${MI} text-bad`} onClick={() => { setMenuId(''); if (window.confirm(`Remove ${a.label} from DiceDrop? Its saved passwords, logs and screenshots are deleted. Its orders stay in the Orders list.`)) void run(() => removeAccount(a.id)); }}>Remove account</button>
+                            ) : (
+                              <>
+                                <button type="button" role="menuitem" className={MI} onClick={() => { setMenuId(''); if (window.confirm(`Move ${a.label} to Trash? It stops all activity but is kept so you can restore it.`)) void run(() => setAccountStage(a.id, 'archived')); }}>Move to Trash</button>
+                                {a.hold_reason ? <button type="button" role="menuitem" className={MI} onClick={() => { setMenuId(''); void run(() => clearHold(a.id)); }}>Account verified · clear hold</button> : null}
+                                <button type="button" role="menuitem" className={MI} onClick={() => { setMenuId(''); void patch(a.id, { status: paused ? 'active' : 'paused' }); }}>{paused ? 'Resume account' : 'Pause account (stops everything)'}</button>
+                              </>
+                            )}
+                          </div>
+                        </>
+                      ) : null}
+                    </div>
                     {a.browser_state === 'open' && a.browser_url ? (
                       <a href={a.browser_url} target="_blank" rel="noreferrer" className={btnAccent}>
                         Go to live browser
@@ -988,31 +941,6 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                   {a.hold_reason ? (
                     <div className="mt-3 border px-3 py-2 text-[13px]" style={{ borderColor: TONE.bad, color: TONE.bad }}>
                       Amazon: {a.hold_reason}
-                    </div>
-                  ) : null}
-                  {logs?.id === a.id ? (
-                    <div className="mt-3 overflow-hidden border border-divider font-mono text-xs">
-                      {logs.lines === null ? (
-                        <div className="px-3 py-2.5 text-muted">loading</div>
-                      ) : logs.lines.length === 0 ? (
-                        <div className="px-3 py-2.5 text-muted">no sessions logged yet</div>
-                      ) : (
-                        logs.lines.map((l, i) => (
-                          <div key={l.at + i} className="flex items-start gap-3 border-b border-divider px-3 py-1.5 last:border-b-0">
-                            <span className="mt-[5px] h-2 w-2 shrink-0 rounded-full" style={{ background: l.ok ? '#4ade80' : '#dc2626' }} />
-                            <span className="w-[150px] shrink-0 text-muted" title={now ? timeAgo(l.at, now) : undefined}>
-                              {new Date(l.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' })}
-                            </span>
-                            <span className="w-[230px] shrink-0 truncate text-fg" title={l.reason}>
-                              {l.reason}
-                            </span>
-                            <span className="min-w-0 flex-1 break-words" style={{ color: l.ok ? undefined : '#ef4444' }}>
-                              {l.result ?? (l.ok ? 'done' : 'failed')}
-                            </span>
-                            <span className="hidden w-[52px] shrink-0 text-right text-muted md:block">{l.seconds != null ? `${l.seconds}s` : ''}</span>
-                          </div>
-                        ))
-                      )}
                     </div>
                   ) : null}
                 </div>
