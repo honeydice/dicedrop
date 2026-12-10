@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.56.0"
+VERSION = "0.57.0"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -1701,6 +1701,102 @@ def sign_in_job(label):
         error = error or reason
         report(label, session_state=state, error=error, note="signed in" if state == "signed_in" else "sign-in did not finish", screenshot=shot, done=True)
         log("sign-in for " + label + " finished: " + state + (" (" + error + ")" if error else ""))
+    finally:
+        current_job["text"] = ""
+        job_lock.release()
+
+
+# ---------------------------------------------------------------- redeem a gift card onto an account (no order)
+#
+# DiceDrop's engine loads a library gift card onto an account before an order. This job does only that part:
+# sign in, open the Redeem page, enter the claim code, apply it, read the new balance, and report. It never
+# touches the cart or checkout, so it is safe to run on its own ("Add card test" in the console).
+
+GC_REDEEM_PAGE = "https://www.amazon.com/gc/redeem"
+
+
+def read_gc_balance(page):
+    """Reads the current Amazon gift-card balance off the redeem / wallet page, or None."""
+    try:
+        txt = page.inner_text("body")
+    except Exception:
+        return None
+    for pattern in (r"Gift Card Balance:\s*\$([0-9,]+\.[0-9]{2})", r"\$([0-9,]+\.[0-9]{2})\s*available"):
+        found = re.search(pattern, txt)
+        if found:
+            try:
+                return float(found.group(1).replace(",", ""))
+            except Exception:
+                pass
+    return None
+
+
+def redeem_gift_card_job(job):
+    label = job.get("account_label") or ""
+    code = (job.get("code") or "").strip()
+    job_id = job.get("id") or ""
+
+    def say(**fields):
+        try:
+            call("/api/worker/v1/cards/redeemed", dict(fields, job=job_id))
+        except Exception as failure:
+            log("could not report the redeem for " + label + ": " + str(failure)[:160])
+
+    try:
+        current_job["text"] = "adding a gift card to " + label
+        say(phase="start")
+        report(label, note="adding a gift card", error="")
+
+        def work(page, secrets, stage):
+            stage[0] = "signing in on Amazon"
+            st = amazon_sign_in(page, label, secrets)
+            if not st or st[0] != "signed_in":
+                raise Stop("Could not sign in to add the gift card" + ((": " + st[1]) if st and len(st) > 1 and st[1] else "."))
+            stage[0] = "opening the redeem page"
+            page.goto(GC_REDEEM_PAGE, wait_until="domcontentloaded", timeout=90000)
+            pause(1.5, 3.0)
+            before = read_gc_balance(page)
+            stage[0] = "entering the claim code"
+            if not (fill_field(page, "#gc-redemption-input", code)
+                    or fill_field(page, "input[name='claimCode']", code)
+                    or fill_field(page, "input[autocomplete='off'][type='text']", code)):
+                raise Stop("Could not find the claim-code box on the redeem page.")
+            pause(0.6, 1.4)
+            stage[0] = "applying the gift card"
+            if not safe_click(page, ["#gc-redemption-apply input", "#gc-redemption-apply", "input[name='Apply to your balance']", "input[type='submit'][aria-labelledby*='redemption']"]):
+                raise Stop("Could not find the Apply button on the redeem page.")
+            pause(2.5, 4.5)
+            try:
+                page.wait_for_load_state("domcontentloaded", timeout=20000)
+            except Exception:
+                pass
+            words = page_words(page, 320).lower()
+            after = read_gc_balance(page)
+            if ("was added to your" in words or "has been added" in words or "added to your account" in words
+                    or (after is not None and before is not None and after > before)):
+                return {"ok": True, "balance": after, "message": "added"}
+            if "already" in words and ("applied" in words or "redeemed" in words):
+                return {"ok": False, "error": "This claim code has already been applied."}
+            if any(bad in words for bad in ("not a valid", "isn't valid", "is not valid", "cannot be applied", "can't be applied", "unable to")):
+                return {"ok": False, "error": "Amazon rejected the claim code: " + page_words(page, 160)}
+            return {"ok": False, "error": "Redeem result unclear: " + page_words(page, 200)}
+
+        result, error, shot, _ = run_in_account_browser(
+            label, lambda text: report(label, note=text), work, reason="redeem",
+            summary=lambda r, e: (bool(r and r.get("ok")), (r.get("message") if (r and r.get("ok")) else (e or (r.get("error") if r else "redeem failed")))))
+
+        if result and result.get("ok"):
+            say(ok=True, balance=("" if result.get("balance") is None else result.get("balance")), message=result.get("message") or "added")
+            report(label, note="gift card added", error="", screenshot=shot)
+            log("redeem for " + label + " ok (balance " + str(result.get("balance")) + ")")
+        else:
+            msg = error or (result.get("error") if result else "") or "redeem failed"
+            say(ok=False, error=msg)
+            report(label, note="gift card not added", error=str(msg)[:300], screenshot=shot)
+            log("redeem for " + label + " failed: " + str(msg)[:160])
+    except Exception as failure:
+        say(ok=False, error=str(failure)[:300])
+        log("redeem job error for " + label + ": " + str(failure)[:200])
     finally:
         current_job["text"] = ""
         job_lock.release()
@@ -6071,6 +6167,14 @@ def main():
                     if job_lock.acquire(blocking=False, reserve=ORDER_RESERVE):
                         log("return check due for " + label + " (" + str(len(job["orders"])) + " open)")
                         start_job(return_job, job, label)
+                # Add a gift card onto an account (no order) — the engine's "redeem" step, on its own.
+                for job in reply.get("redeem_jobs", []):
+                    label = job.get("account_label") or ""
+                    if not label or label in busy_accounts:
+                        continue
+                    if job_lock.acquire(blocking=False, reserve=ORDER_RESERVE):
+                        log("gift-card redeem requested for " + label)
+                        start_job(redeem_gift_card_job, job, label)
                 # Warm-up browsing comes last: orders and order checks always go first.
                 for job in reply.get("warmup_jobs", []):
                     label = job.get("account_label") or ""

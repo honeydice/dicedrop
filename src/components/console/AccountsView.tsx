@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { clearHold, createBrowsers, setAllWarmup, removeAccount, setOrdering, setAccountEngine, setAccountStage, setIpGate, setAccountIpGate, setIpTarget, requestIpCheck, getAccountPassword, getAccountEmailPassword, setAccountPassword, setAccountEmailPassword, getAllAccountLogs, type AllAccessLine, requestSignin, setWarmup, updateAccount, type AccountPatch, type Result } from '@/app/(console)/actions';
+import { clearHold, createBrowsers, setAllWarmup, removeAccount, setOrdering, setAccountEngine, setAccountStage, setIpGate, setAccountIpGate, setIpTarget, requestIpCheck, getAccountPassword, getAccountEmailPassword, setAccountPassword, setAccountEmailPassword, getAllAccountLogs, type AllAccessLine, redeemCardTest, requestSignin, setWarmup, updateAccount, type AccountPatch, type Result } from '@/app/(console)/actions';
 import { cardLabel, money, timeAgo } from '@/lib/format';
 import type { OpsAccount, OpsAccounts, OpsDataUsage } from '@/lib/types';
 import { AccessHead, Badge, btn as laneBtn, btnAccent as laneBtnAccent, btnSq as btn, btnAccentSq as btnAccent, CHIP, type ChipTone, Dot, ErrorNote, fieldSq as field, sessionLabel, statusChipClasses, TONE } from './ui';
@@ -813,6 +813,17 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                       <span className="text-[13px]" style={{ color: TONE.bad }}>
                         {a.browser_note}
                       </span>
+                    ) : null}
+                    {(a.stage ?? 'live') !== 'archived' ? (
+                      <button
+                        type="button"
+                        className={btn}
+                        disabled={busy || a.box_online !== true}
+                        title="Engine test: load one available library gift card onto this account and stop — no order is placed."
+                        onClick={() => void run(() => redeemCardTest(a.id))}
+                      >
+                        + Add card test
+                      </button>
                     ) : null}
                     {a.box_online !== true ? <span className="font-mono text-xs text-muted">vps offline</span> : null}
                   </div>

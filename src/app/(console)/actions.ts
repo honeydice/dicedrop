@@ -584,6 +584,18 @@ export async function setAccountPassword(id: string, password: string): Promise<
   }
 }
 
+/** Add-card test: load one available library gift card onto this account (no order). */
+export async function redeemCardTest(accountId: string): Promise<Result> {
+  try {
+    const ctx = await operatorDb();
+    if (!ctx) return DENIED;
+    const { error } = await ctx.db.rpc('dd_ops_redeem_card_auto', { p_account: accountId });
+    return done(error);
+  } catch {
+    return FAILED;
+  }
+}
+
 export async function setAccountEmailPassword(id: string, password: string): Promise<Result> {
   try {
     const ctx = await operatorDb();
