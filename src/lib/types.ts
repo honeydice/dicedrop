@@ -369,6 +369,25 @@ export interface OpsCards {
   };
 }
 
+export interface OpsLedgerRow {
+  id: string;
+  seq: number;
+  kind: 'assigned' | 'spent' | 'refunded' | 'hold' | 'loss' | 'adjust';
+  amount: number;
+  balance_after: number | null;
+  account_label: string | null;
+  dd_number: string | null;
+  card_mask: string | null;
+  note: string | null;
+  hash: string;
+  at: string;
+  at_iso: string;
+}
+
+export interface OpsLedger {
+  rows: OpsLedgerRow[];
+}
+
 export interface ContaboStatus {
   connected: boolean;
   api_user: string | null;

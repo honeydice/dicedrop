@@ -160,6 +160,7 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
           onChange={onFile}
         />
         <button className={btnAccent} onClick={() => fileRef.current?.click()}>⬆ Import CSV / Excel</button>
+        <a href="/funding/ledger" className={btn}>Ledger →</a>
         {msg ? <span className={`font-mono text-[12px] ${msg.tone === 'ok' ? 'text-fg' : 'text-warn'}`}>{msg.text}</span> : null}
       </div>
 
