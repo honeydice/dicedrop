@@ -22,6 +22,40 @@ export const fieldSq = 'h-8 w-full border border-edge bg-ink px-2.5 text-[12px] 
 
 export type HeadStat = { label: string; value: string; hint?: string; tone?: 'good' | 'bad' | 'warn' | 'accent' };
 
+// Gift-card status tag colors: new=green, assigned=blue, used/spent=grey, lost=red.
+export function cardStatusClasses(status: string): string {
+  switch (status) {
+    case 'new':
+      return 'border-good/45 bg-good/10 text-good';
+    case 'assigned':
+      return 'border-accent/45 bg-accent/10 text-accent';
+    case 'used':
+      return 'border-muted/45 bg-muted/10 text-muted';
+    case 'lost':
+      return 'border-bad/45 bg-bad/10 text-bad';
+    default:
+      return 'border-line bg-raised text-soft';
+  }
+}
+
+// Ledger event tag colors: assigned=blue, spent=grey, refunded=green, hold=amber, loss=red.
+export function ledgerKindClasses(kind: string): string {
+  switch (kind) {
+    case 'assigned':
+      return 'border-accent/45 bg-accent/10 text-accent';
+    case 'spent':
+      return 'border-muted/45 bg-muted/10 text-muted';
+    case 'refunded':
+      return 'border-good/45 bg-good/10 text-good';
+    case 'hold':
+      return 'border-warn/45 bg-warn/10 text-warn';
+    case 'loss':
+      return 'border-bad/45 bg-bad/10 text-bad';
+    default:
+      return 'border-line bg-raised text-soft';
+  }
+}
+
 // Access-style page header: a bordered box with a raised title bar and a gridlined row of stat cells.
 // Shared across pages so title and stat sizing stay identical everywhere it's used.
 export function AccessHead({

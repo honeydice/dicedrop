@@ -1,7 +1,7 @@
 'use client';
 
 import type { OpsLedger, OpsLedgerRow } from '@/lib/types';
-import { ErrorNote } from './ui';
+import { ErrorNote, ledgerKindClasses } from './ui';
 import { usePaged } from './Pager';
 import { useLive } from './useLive';
 
@@ -76,11 +76,15 @@ export function LedgerView({ initial, initialError }: { initial: OpsLedger; init
                 <tr key={r.id} className="even:bg-panel/40 hover:bg-raised">
                   <td className={`${DS_TD} font-mono text-muted`}>{r.seq}</td>
                   <td className={`${DS_TD} font-mono text-muted`}>{r.at}</td>
-                  <td className={`${DS_TD} font-mono text-fg`}>{KIND_LABEL[r.kind] ?? r.kind}</td>
+                  <td className={DS_TD}>
+                    <span className={`inline-block border px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${ledgerKindClasses(r.kind)}`}>
+                      {KIND_LABEL[r.kind] ?? r.kind}
+                    </span>
+                  </td>
                   <td className={`${DS_TD} font-mono text-soft`}>{r.account_label ?? '—'}</td>
                   <td className={`${DS_TD} font-mono text-soft`}>{r.card_mask ?? '—'}</td>
                   <td className={`${DS_TD} font-mono text-soft`}>{r.dd_number ?? '—'}</td>
-                  <td className={`${DS_TD} font-mono font-semibold ${Number(r.amount) < 0 ? 'text-fg' : Number(r.amount) > 0 ? 'text-fg' : 'text-muted'}`}>{delta(r)}</td>
+                  <td className={`${DS_TD} font-mono font-semibold ${Number(r.amount) < 0 ? 'text-bad' : Number(r.amount) > 0 ? 'text-good' : 'text-muted'}`}>{delta(r)}</td>
                   <td className={`${DS_TD} font-mono`}>{r.balance_after == null ? '—' : money2(Number(r.balance_after))}</td>
                   <td className={`${DS_TD} font-mono text-muted`} title={r.note ?? undefined}>{r.note ?? '—'}</td>
                   <td className={`${DS_TD} font-mono text-[11px] text-muted`} title={r.hash}>{r.hash}</td>

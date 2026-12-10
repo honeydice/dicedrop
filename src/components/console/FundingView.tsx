@@ -2,7 +2,7 @@
 
 import { type ChangeEvent, useMemo, useRef, useState } from 'react';
 import type { OpsCard, OpsCards } from '@/lib/types';
-import { AccessHead, Card, ErrorNote, btn, btnAccent, td, th } from './ui';
+import { AccessHead, Card, ErrorNote, btn, btnAccent, cardStatusClasses, td, th } from './ui';
 import { usePaged } from './Pager';
 import { useLive } from './useLive';
 
@@ -46,7 +46,6 @@ function parseCsv(text: string): Parsed {
 }
 
 // Monochrome status chips — no color, just the theme's text.
-const PILL = 'bg-raised text-fg';
 
 // Datasheet grid — Access-style blocky table: raised sticky headers, hard gridlines.
 const DS_TH = 'sticky top-0 z-[1] bg-panel p-0';
@@ -290,10 +289,10 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
                     </td>
                     <td className={`${DS_TD} font-mono font-semibold`}>{money2(c.face_value)}</td>
                     <td className={DS_TD}>
-                      <span className={`inline-block px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${PILL}`}>{c.status}</span>
+                      <span className={`inline-block border px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${cardStatusClasses(c.status)}`}>{c.status}</span>
                     </td>
                     <td className={`${DS_TD} font-mono text-muted`}>{c.account_label ?? '—'}</td>
-                    <td className={`${DS_TD} font-mono`}>
+                    <td className={`${DS_TD} font-mono ${c.status === 'used' || c.status === 'lost' ? 'text-bad' : ''}`}>
                       {money2(c.status === 'new' ? c.face_value : c.status === 'used' ? 0 : c.remaining)}
                     </td>
                     <td className={`${DS_TD} font-mono text-[12px] text-muted`}>{c.batch ?? '—'}</td>
