@@ -1,9 +1,9 @@
 'use client';
 
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { money, timeAgo } from '@/lib/format';
 import type { OpsOrder, OpsOrders, OrderStatus } from '@/lib/types';
-import { Badge, btn, btnAccent, Card, ErrorNote, field, label, PageHead, Tile } from './ui';
+import { Badge, btn, Card, ErrorNote, field, PageHead, Tile } from './ui';
 import { usePaged } from './Pager';
 import { useLive, useNow } from './useLive';
 
@@ -103,29 +103,7 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState('');
   const [busy, setBusy] = useState('');
-  const [testOpen, setTestOpen] = useState(false);
-  const [checked, setChecked] = useState('');
-  const [test, setTest] = useState({ item: '', quantity: '1', ship_name: '', ship_line1: '', ship_line2: '', ship_city: '', ship_state: '', ship_postal: '', ship_phone: '', gift: 'true', gift_from: '', gift_message: '' });
   const [shot, setShot] = useState<{ title: string; taken_at: string; note: string | null; image: string } | null>(null);
-
-  const rpc = async (id: string, fn: string, args: Record<string, unknown>): Promise<unknown | null> => {
-    setBusy(id);
-    setError('');
-    try {
-      const { data: result, error: rpcError } = await supabase.rpc(fn, args);
-      if (rpcError) {
-        setError(rpcError.message);
-        return null;
-      }
-      await refresh();
-      return result ?? true;
-    } catch {
-      setError('That did not go through. Try again.');
-      return null;
-    } finally {
-      setBusy('');
-    }
-  };
   const [live, setLive] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -238,80 +216,6 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
           </div>
         </div>
       </PageHead>
-
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <button type="button" className={btn} onClick={() => setTestOpen(!testOpen)}>
-          {testOpen ? 'Close test order' : 'New test order'}
-        </button>
-        <button
-          type="button"
-          disabled={busy === 'check'}
-          className={btn}
-          onClick={async () => {
-            const n = await rpc('check', 'dd_ops_check_orders_now', {});
-            if (n !== null) setChecked(typeof n === 'number' && n > 0 ? `checking ${n} account${n === 1 ? '' : 's'} on Amazon now` : 'no placed orders are waiting on Amazon');
-          }}
-        >
-          Check Amazon now
-        </button>
-        {checked ? <span className="basis-full font-mono text-xs text-muted sm:basis-auto">{checked}</span> : null}
-      </div>
-
-      {testOpen ? (
-        <div className="mb-5">
-          <Card title="POST /orders (test)">
-            <form
-              className="grid gap-3 px-5 py-4 sm:grid-cols-6"
-              autoComplete="off"
-              onSubmit={async (e) => {
-                e.preventDefault();
-                const ok = await rpc('new', 'dd_ops_create_test_order', { p: { ...test, gift: test.gift_message.trim() ? 'true' : 'false' } });
-                if (ok) {
-                  setTest({ item: '', quantity: '1', ship_name: '', ship_line1: '', ship_line2: '', ship_city: '', ship_state: '', ship_postal: '', ship_phone: '', gift: 'true', gift_from: '', gift_message: '' });
-                  setTestOpen(false);
-                  setTab('all');
-                }
-              }}
-            >
-              {(
-                [
-                  ['item', 'Amazon link or ASIN', 'sm:col-span-5', 'https://www.amazon.com/dp/B0XXXXXXXX'],
-                  ['quantity', 'Qty', 'sm:col-span-1', '1'],
-                  ['ship_name', 'Buyer full name', 'sm:col-span-3', ''],
-                  ['ship_phone', 'Phone (optional)', 'sm:col-span-3', ''],
-                  ['ship_line1', 'Address line 1', 'sm:col-span-4', ''],
-                  ['ship_line2', 'Apt / unit (optional)', 'sm:col-span-2', ''],
-                  ['ship_city', 'City', 'sm:col-span-3', ''],
-                  ['ship_state', 'State (2 letters)', 'sm:col-span-1', 'TX'],
-                  ['ship_postal', 'Zip', 'sm:col-span-2', ''],
-                  ['gift_from', 'Gift from (blank = not a gift)', 'sm:col-span-2', 'DiceDrop'],
-                  ['gift_message', 'Gift message', 'sm:col-span-4', ''],
-                ] as const
-              ).map(([key, text, span, hint]) => (
-                <div key={key} className={span}>
-                  <label htmlFor={`t-${key}`} className={label}>
-                    {text}
-                  </label>
-                  <input
-                    id={`t-${key}`}
-                    value={test[key]}
-                    placeholder={hint}
-                    maxLength={key === 'ship_state' ? 2 : key === 'item' ? 400 : key === 'gift_message' ? 240 : 80}
-                    onChange={(e) => setTest({ ...test, [key]: e.target.value })}
-                    className={`${field} ${key === 'item' ? 'font-mono' : ''}`}
-                  />
-                </div>
-              ))}
-              <div className="flex items-center gap-3 sm:col-span-6">
-                <button type="submit" disabled={busy === 'new'} className={btnAccent}>
-                  Add to queue
-                </button>
-                <span className="font-mono text-xs text-muted">added as held · orders are placed when a client sends them with auto-order</span>
-              </div>
-            </form>
-          </Card>
-        </div>
-      ) : null}
 
       {shot ? (
         <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 p-4 sm:p-10" onMouseDown={(e) => e.target === e.currentTarget && setShot(null)}>
@@ -430,11 +334,25 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
               >
                 <td className={`${DS_TD} whitespace-nowrap font-mono text-accent`}>{o.dd_number}</td>
                 <td className={`${DS_TD} font-mono text-soft`}>{o.store_code ?? '—'}</td>
-                <td className={`${DS_TD} max-w-[280px] truncate`} title={o.title ?? o.asin ?? ''}>
-                  {shortTitle(o.title ?? o.asin ?? 'Untitled item')}
-                  {o.quantity > 1 ? ` ×${o.quantity}` : ''}
-                  {o.stuck ? <span className="ml-2 text-warn">· stuck</span> : null}
-                  {o.cancel_requested ? <span className="ml-2 text-warn">· cancel req</span> : null}
+                <td className={`${DS_TD} max-w-[280px]`} title={o.title ?? o.asin ?? ''}>
+                  <div className="truncate">
+                    {o.asin ? (
+                      <a
+                        href={`https://www.amazon.com/dp/${o.asin}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="text-fg hover:text-accent hover:underline"
+                      >
+                        {shortTitle(o.title ?? o.asin ?? 'Untitled item')}
+                      </a>
+                    ) : (
+                      shortTitle(o.title ?? 'Untitled item')
+                    )}
+                    {o.quantity > 1 ? ` ×${o.quantity}` : ''}
+                    {o.stuck ? <span className="ml-2 text-warn">· stuck</span> : null}
+                    {o.cancel_requested ? <span className="ml-2 text-warn">· cancel req</span> : null}
+                  </div>
                 </td>
                 <td className={`${DS_TD} font-mono text-muted`}>{o.account_label ?? '—'}</td>
                 <td className={DS_TD}>
@@ -504,34 +422,64 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                       </div>
                     </div>
                   ) : null}
-                  <dl className="grid grid-cols-2 gap-x-4 gap-y-2 font-mono text-xs sm:grid-cols-[repeat(auto-fill,minmax(180px,1fr))] sm:gap-x-6">
-                    {[
-                      ['order', o.order_number],
-                      ['client', o.client_name],
-                      ['amazon_order', o.amazon_order_id ?? 'pending'],
-                      ['account', o.account_label ?? 'unassigned'],
-                      ['box', o.box_name ?? '—'],
-                      ['store', o.store_code ?? '—'],
-                      ['asin', o.asin ?? '—'],
-                      ['price', money(o.sale_price)],
-                      ['fees', money(o.sale_fees)],
-                      ['cost', o.buy_cost !== null ? money(o.buy_cost) : o.est_cost !== null ? `est. ${money(o.est_cost)}` : '—'],
-                      ['tracking', o.tracking_number ?? '—'],
-                      ['carrier', o.carrier ?? '—'],
-                      ['ship_to', [o.ship_name, o.ship_line1, o.ship_city, o.ship_state, o.ship_postal].filter(Boolean).join(', ') || '—'],
-                      ['checkout_items', o.checkout?.items != null ? money(o.checkout.items) : '—'],
-                      ['checkout_shipping', o.checkout?.shipping != null ? money(o.checkout.shipping) : '—'],
-                      ['checkout_tax', o.checkout?.tax != null ? money(o.checkout.tax) : '—'],
-                      ['checkout_total', o.checkout?.total != null ? money(o.checkout.total) : '—'],
-                      ['gift', o.checkout?.gift ?? '—'],
-                      ['expected', o.checkout?.delivery_estimate ? expected(o.checkout.delivery_estimate) : '—'],
-                    ].map(([k, v]) => (
-                      <div key={k}>
-                        <dt className="text-muted">{k}</dt>
-                        <dd className="mt-0.5 break-all text-fg">{v}</dd>
+                  {(() => {
+                    const amazonUrl = o.asin ? `https://www.amazon.com/dp/${o.asin}` : null;
+                    const groups: { head: string; rows: [string, ReactNode][] }[] = [
+                      {
+                        head: 'Order',
+                        rows: [
+                          ['order', o.order_number],
+                          ['client', o.client_name],
+                          ['store', o.store_code ?? '—'],
+                          ['asin', amazonUrl ? <a href={amazonUrl} target="_blank" rel="noreferrer" className="text-accent hover:underline">{o.asin}</a> : (o.asin ?? '—')],
+                          ['amazon order', o.amazon_order_id ?? 'pending'],
+                          ['account', o.account_label ?? 'unassigned'],
+                          ['box', o.box_name ?? '—'],
+                        ],
+                      },
+                      {
+                        head: 'Money',
+                        rows: [
+                          ['sale price', money(o.sale_price)],
+                          ['fees', money(o.sale_fees)],
+                          ['cost', o.buy_cost !== null ? money(o.buy_cost) : o.est_cost !== null ? `est. ${money(o.est_cost)}` : '—'],
+                          ['checkout items', o.checkout?.items != null ? money(o.checkout.items) : '—'],
+                          ['checkout shipping', o.checkout?.shipping != null ? money(o.checkout.shipping) : '—'],
+                          ['checkout tax', o.checkout?.tax != null ? money(o.checkout.tax) : '—'],
+                          ['checkout total', o.checkout?.total != null ? money(o.checkout.total) : '—'],
+                          ['gift', o.checkout?.gift ?? '—'],
+                        ],
+                      },
+                      {
+                        head: 'Shipping',
+                        rows: [
+                          ['ship to', [o.ship_name, o.ship_line1, o.ship_city, o.ship_state, o.ship_postal].filter(Boolean).join(', ') || '—'],
+                          ['tracking', o.tracking_number ?? '—'],
+                          ['carrier', o.carrier ?? '—'],
+                          ['expected', o.checkout?.delivery_estimate ? expected(o.checkout.delivery_estimate) : '—'],
+                        ],
+                      },
+                    ];
+                    return (
+                      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                        {groups.map((g) => (
+                          <div key={g.head} className="border border-line">
+                            <div className="border-b border-edge bg-panel px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wide text-soft shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
+                              {g.head}
+                            </div>
+                            <div>
+                              {g.rows.map(([k, v]) => (
+                                <div key={k} className="flex items-start justify-between gap-3 border-b border-divider px-2.5 py-1.5 last:border-b-0">
+                                  <span className="shrink-0 font-mono text-[11px] text-muted">{k}</span>
+                                  <span className="break-all text-right font-mono text-[12px] text-fg">{v}</span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
                       </div>
-                    ))}
-                  </dl>
+                    );
+                  })()}
                   {Array.isArray(o.session_trail) && o.session_trail.length ? (
                     <div className="mt-4">
                       <div className="font-mono text-xs text-muted">
