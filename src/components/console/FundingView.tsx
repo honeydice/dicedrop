@@ -1,7 +1,6 @@
 'use client';
 
 import { type ChangeEvent, useMemo, useRef, useState } from 'react';
-import { money } from '@/lib/format';
 import type { OpsCard, OpsCards } from '@/lib/types';
 import { Card, ErrorNote, PageHead, Tile, btn, btnAccent, td, th } from './ui';
 import { useLive } from './useLive';
@@ -14,19 +13,9 @@ const STATUSES: OpsCard['status'][] = ['new', 'assigned', 'used', 'lost'];
 const FILTERS: Array<'all' | OpsCard['status']> = ['all', ...STATUSES];
 const DENFILTERS: Array<'all' | number> = ['all', ...DENOMS];
 
-const SAMPLE = `Brand,Value,Code
-Amazon,$10.00,TD3CV9X79WP5AR
-Amazon,$10.00,H5CA43H6ZG3KAL
-Amazon,$25.00,9QP4LX7742VVKK
-Amazon,$50.00,4471MINAQ3KAL8`;
-
-function dollars(n: number): string {
-  return '$' + Math.round(n).toLocaleString();
-}
-
-// Clean balance: "$10" when whole, "$4.24" when there are cents.
-function bal(n: number): string {
-  return n % 1 === 0 ? '$' + n.toLocaleString() : '$' + n.toFixed(2);
+// Every balance shows cents, with thousands separators: "$50.00", "$1,250.00", "$4.24".
+function money2(n: number): string {
+  return '$' + Number(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 function parseCsv(text: string): Parsed {
@@ -55,12 +44,8 @@ function parseCsv(text: string): Parsed {
   return { rows, dup, bad };
 }
 
-const PILL: Record<OpsCard['status'], string> = {
-  new: 'text-teal-300 bg-teal-950/60',
-  assigned: 'text-accent bg-accent/15',
-  used: 'text-muted bg-raised',
-  lost: 'text-bad bg-bad/15',
-};
+// Monochrome status chips — no color, just the theme's text.
+const PILL = 'bg-raised text-fg';
 
 export function FundingView({ initial, initialError }: { initial: OpsCards; initialError: string }) {
   const { data, error, supabase, refresh } = useLive<OpsCards>('dd_ops_cards', undefined, initial, initialError);
@@ -124,7 +109,7 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
       setDen('all');
       setMsg({
         text: r.added
-          ? `✓ ${r.batch} saved — ${r.added} cards · ${money(r.total_value ?? 0)} live${r.skipped ? ` · ${r.skipped} skipped` : ''}`
+          ? `✓ ${r.batch} saved — ${r.added} cards · ${money2(r.total_value ?? 0)} live${r.skipped ? ` · ${r.skipped} skipped` : ''}`
           : `Nothing added — ${r.skipped ?? 0} already in the library.`,
         tone: r.added ? 'ok' : 'warn',
       });
@@ -148,14 +133,14 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
 
   return (
     <>
-      <PageHead title="Funding" hint="Gift-card library. Load cards in bulk; the allocator redeems them onto accounts as orders need them." />
+      <PageHead title="Funding" />
       <ErrorNote message={error} />
 
       <section aria-label="Funding totals" className="mb-4 flex flex-wrap gap-3">
-        <Tile label="New Balance" value={dollars(s.new_balance)} hint={`${s.new_count} Cards`} tone="accent" />
-        <Tile label="Assigned Balance" value={money(s.assigned_balance)} hint={`${s.assigned_accounts} Accounts`} />
-        <Tile label="Spend" value={dollars(s.spend)} tone="good" />
-        <Tile label="Loss" value={money(s.loss)} hint={`${s.loss_accounts} lost accounts`} tone="bad" />
+        <Tile label="New Balance" value={money2(s.new_balance)} hint={`${s.new_count} Cards`} />
+        <Tile label="Assigned Balance" value={money2(s.assigned_balance)} hint={`${s.assigned_accounts} Accounts`} />
+        <Tile label="Spend" value={money2(s.spend)} />
+        <Tile label="Loss" value={money2(s.loss)} hint={`${s.loss_accounts} lost accounts`} />
       </section>
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -167,21 +152,18 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
           onChange={onFile}
         />
         <button className={btnAccent} onClick={() => fileRef.current?.click()}>⬆ Import CSV / Excel</button>
-        <button className="font-mono text-[12px] text-muted underline underline-offset-4" onClick={() => review(SAMPLE)}>
-          load a sample export
-        </button>
-        {msg ? <span className={`font-mono text-[12px] ${msg.tone === 'ok' ? 'text-good' : 'text-warn'}`}>{msg.text}</span> : null}
+        {msg ? <span className={`font-mono text-[12px] ${msg.tone === 'ok' ? 'text-fg' : 'text-warn'}`}>{msg.text}</span> : null}
       </div>
 
       {staged ? (
         <div className="mb-4">
-          <Card title={`review import — confirm before it goes live`}>
+          <Card title="review import — confirm before it goes live">
             <div className="flex flex-wrap gap-5 border-b border-line px-4 py-3 font-mono text-[12px] text-soft sm:px-5">
               <span>
                 <b className="text-fg">{staged.rows.length}</b> cards
               </span>
               <span>
-                <b className="text-fg">{money(stagedValue)}</b> total
+                <b className="text-fg">{money2(stagedValue)}</b> total
               </span>
               <span className="text-muted">
                 {Object.keys(stagedBy)
@@ -208,7 +190,7 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
                     <tr key={c.code + i} className="border-b border-divider last:border-b-0">
                       <td className={`${td} font-mono text-muted`}>{i + 1}</td>
                       <td className={td}>{c.brand}</td>
-                      <td className={`${td} font-mono font-semibold`}>{money(c.value)}</td>
+                      <td className={`${td} font-mono font-semibold`}>{money2(c.value)}</td>
                       <td className={`${td} font-mono text-soft`}>{c.code}</td>
                     </tr>
                   ))}
@@ -292,21 +274,13 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
                         </button>
                       )}
                     </td>
-                    <td className={`${td} font-mono font-semibold`}>${c.face_value}</td>
+                    <td className={`${td} font-mono font-semibold`}>{money2(c.face_value)}</td>
                     <td className={td}>
-                      <span className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${PILL[c.status]}`}>{c.status}</span>
+                      <span className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${PILL}`}>{c.status}</span>
                     </td>
                     <td className={`${td} font-mono text-muted`}>{c.account_label ?? '—'}</td>
                     <td className={`${td} font-mono`}>
-                      {c.status === 'new' ? (
-                        <span className="text-muted">{bal(c.face_value)}</span>
-                      ) : c.status === 'used' ? (
-                        <span className="text-muted">{bal(0)}</span>
-                      ) : c.status === 'lost' ? (
-                        <span className="font-semibold text-bad">{bal(c.remaining)}</span>
-                      ) : (
-                        <span className="font-semibold text-accent">{bal(c.remaining)}</span>
-                      )}
+                      {money2(c.status === 'new' ? c.face_value : c.status === 'used' ? 0 : c.remaining)}
                     </td>
                     <td className={`${td} font-mono text-[12px] text-muted`}>{c.batch ?? '—'}</td>
                     <td className={`${td} font-mono text-[12px] text-muted`}>{c.loaded}</td>
