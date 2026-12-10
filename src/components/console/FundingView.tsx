@@ -24,6 +24,11 @@ function dollars(n: number): string {
   return '$' + Math.round(n).toLocaleString();
 }
 
+// Clean balance: "$10" when whole, "$4.24" when there are cents.
+function bal(n: number): string {
+  return n % 1 === 0 ? '$' + n.toLocaleString() : '$' + n.toFixed(2);
+}
+
 function parseCsv(text: string): Parsed {
   const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   const rows: Staged[] = [];
@@ -294,13 +299,13 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
                     <td className={`${td} font-mono text-muted`}>{c.account_label ?? '—'}</td>
                     <td className={`${td} font-mono`}>
                       {c.status === 'new' ? (
-                        <span className="text-muted">{money(c.face_value)} in pool</span>
+                        <span className="text-muted">{bal(c.face_value)}</span>
                       ) : c.status === 'used' ? (
-                        <span className="text-muted">$0.00</span>
+                        <span className="text-muted">{bal(0)}</span>
                       ) : c.status === 'lost' ? (
-                        <span className="text-bad">{money(c.remaining)} lost</span>
+                        <span className="font-semibold text-bad">{bal(c.remaining)}</span>
                       ) : (
-                        <span className="font-semibold text-accent">{money(c.remaining)}</span>
+                        <span className="font-semibold text-accent">{bal(c.remaining)}</span>
                       )}
                     </td>
                     <td className={`${td} font-mono text-[12px] text-muted`}>{c.batch ?? '—'}</td>
