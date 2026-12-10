@@ -2,7 +2,7 @@
 
 import { type ChangeEvent, useMemo, useRef, useState } from 'react';
 import type { OpsCard, OpsCards } from '@/lib/types';
-import { Card, ErrorNote, PageHead, Tile, btn, btnAccent, td, th } from './ui';
+import { AccessHead, Card, ErrorNote, btn, btnAccent, td, th } from './ui';
 import { useLive } from './useLive';
 
 type Staged = { brand: string; value: number; code: string };
@@ -139,15 +139,17 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
 
   return (
     <>
-      <PageHead title="Funding" hint={`${s.total_cards} card${s.total_cards === 1 ? '' : 's'} · ${money2(s.new_balance)} new balance`} />
+      <AccessHead
+        title="Funding"
+        meta={`${s.total_cards} card${s.total_cards === 1 ? '' : 's'} · ${money2(s.new_balance)} new balance`}
+        stats={[
+          { label: 'New Balance', value: money2(s.new_balance), hint: `${s.new_count} Cards` },
+          { label: 'Assigned Balance', value: money2(s.assigned_balance), hint: `${s.assigned_accounts} Accounts` },
+          { label: 'Spend', value: money2(s.spend) },
+          { label: 'Loss', value: money2(s.loss), hint: `${s.loss_accounts} lost accounts` },
+        ]}
+      />
       <ErrorNote message={error} />
-
-      <section aria-label="Funding totals" className="mb-4 flex flex-wrap gap-3">
-        <Tile label="New Balance" value={money2(s.new_balance)} hint={`${s.new_count} Cards`} />
-        <Tile label="Assigned Balance" value={money2(s.assigned_balance)} hint={`${s.assigned_accounts} Accounts`} />
-        <Tile label="Spend" value={money2(s.spend)} />
-        <Tile label="Loss" value={money2(s.loss)} hint={`${s.loss_accounts} lost accounts`} />
-      </section>
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <input

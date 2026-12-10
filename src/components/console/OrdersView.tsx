@@ -3,7 +3,7 @@
 import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { money, timeAgo } from '@/lib/format';
 import type { OpsOrder, OpsOrders, OrderStatus } from '@/lib/types';
-import { Badge, Card, ErrorNote, field, PageHead, Tile } from './ui';
+import { AccessHead, Badge, Card, ErrorNote, fieldSq } from './ui';
 import { usePaged } from './Pager';
 import { useLive, useNow } from './useLive';
 
@@ -184,17 +184,30 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
 
   return (
     <>
-      <PageHead title="Orders" hint={`${rows.length} shown of ${data.total_orders}${data.total_orders > data.orders.length ? ` (latest ${data.orders.length} loaded)` : ''}`}>
-        <div className="flex w-full max-w-[640px] flex-1 flex-wrap items-center gap-2 sm:gap-3">
-          <span className="inline-flex items-center gap-2 text-[13px] font-medium" style={{ color: live ? 'rgb(var(--good))' : 'rgb(var(--muted))' }}>
+      <AccessHead
+        title="Orders"
+        meta={`${rows.length} shown of ${data.total_orders}${data.total_orders > data.orders.length ? ` · latest ${data.orders.length} loaded` : ''}`}
+        stats={[
+          { label: 'Spent today', value: money(Number(data.spent_today)) },
+          {
+            label: 'Pending estimate',
+            value: money(pendingTotal),
+            tone: 'accent',
+            hint: data.pending_missing_cost > 0 ? `${data.pending_missing_cost} waiting on a price` : undefined,
+          },
+          { label: 'Projected today', value: money(Number(data.spent_today) + pendingTotal) },
+        ]}
+      >
+        <div className="flex flex-1 flex-wrap items-center justify-end gap-2 sm:gap-2.5">
+          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium uppercase tracking-wider" style={{ color: live ? 'rgb(var(--good))' : 'rgb(var(--muted))' }}>
             <span aria-hidden="true" className="inline-block h-2 w-2 rounded-full" style={{ background: live ? 'rgb(var(--good))' : 'rgb(var(--muted))' }} />
             {live ? 'Live' : 'Connecting'}
           </span>
-          <div className="flex-1 basis-32 sm:flex-none sm:basis-44">
+          <div className="basis-32 sm:basis-40">
             <label htmlFor="client-filter" className="sr-only">
               Client
             </label>
-            <select id="client-filter" value={client} onChange={(e) => setClient(e.target.value)} className={field}>
+            <select id="client-filter" value={client} onChange={(e) => setClient(e.target.value)} className={fieldSq}>
               <option value="">All clients</option>
               {data.clients.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -203,7 +216,7 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
               ))}
             </select>
           </div>
-          <div className="basis-full sm:flex-1 sm:basis-56">
+          <div className="basis-full sm:basis-52">
             <label htmlFor="order-search" className="sr-only">
               Search orders
             </label>
@@ -213,11 +226,11 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search orders"
-              className={field}
+              className={fieldSq}
             />
           </div>
         </div>
-      </PageHead>
+      </AccessHead>
 
       {shot ? (
         <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 p-4 sm:p-10" onMouseDown={(e) => e.target === e.currentTarget && setShot(null)}>
@@ -236,17 +249,6 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
           </div>
         </div>
       ) : null}
-
-      <section aria-label="Spend" className="mb-5 flex flex-wrap gap-3">
-        <Tile label="Spent today" value={money(Number(data.spent_today))} />
-        <Tile
-          label="Pending estimate"
-          value={money(pendingTotal)}
-          tone="accent"
-          hint={data.pending_missing_cost > 0 ? `${data.pending_missing_cost} waiting on a price to estimate` : undefined}
-        />
-        <Tile label="Projected today" value={money(Number(data.spent_today) + pendingTotal)} />
-      </section>
 
       <ErrorNote message={error} />
 

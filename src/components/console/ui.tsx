@@ -10,6 +10,49 @@ export const field = 'h-11 w-full rounded-[10px] border border-edge bg-raised px
 export const label = 'mb-1.5 block text-[13px] font-medium text-soft';
 export const th = 'px-3 py-2 text-left text-xs font-medium uppercase tracking-wider text-muted';
 export const td = 'px-3 py-2.5 align-middle';
+// Square, sunken field for Access-style header bars.
+export const fieldSq = 'h-8 w-full border border-edge bg-ink px-2.5 text-[12px] text-fg';
+
+export type HeadStat = { label: string; value: string; hint?: string; tone?: 'good' | 'bad' | 'warn' | 'accent' };
+
+// Access-style page header: a bordered box with a raised title bar and a gridlined row of stat cells.
+// Shared across pages so title and stat sizing stay identical everywhere it's used.
+export function AccessHead({
+  title,
+  meta,
+  stats,
+  children,
+}: {
+  title: string;
+  meta?: string;
+  stats: HeadStat[];
+  children?: ReactNode;
+}) {
+  return (
+    <div className="mb-5 border border-line bg-panel">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-edge bg-raised px-3 py-2 sm:gap-3">
+        <div className="flex items-baseline gap-2.5">
+          <h1 className="font-display text-[20px] font-bold leading-none tracking-tight text-fg sm:text-[22px]">{title}</h1>
+          {meta ? <span className="font-mono text-[11px] text-muted">{meta}</span> : null}
+        </div>
+        {children}
+      </div>
+      <div className="grid gap-px bg-line [grid-template-columns:repeat(auto-fit,minmax(150px,1fr))]">
+        {stats.map((st) => {
+          const color =
+            st.tone === 'good' ? 'text-good' : st.tone === 'bad' ? 'text-bad' : st.tone === 'warn' ? 'text-warn' : st.tone === 'accent' ? 'text-accent' : '';
+          return (
+            <div key={st.label} className="bg-panel px-3.5 py-3">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-muted">{st.label}</div>
+              <div className={`mt-1 font-display text-[22px] font-semibold leading-none tracking-tight ${color}`}>{st.value}</div>
+              {st.hint ? <div className="mt-1 text-[11px] text-muted">{st.hint}</div> : null}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 export function PageHead({ title, hint, children }: { title: string; hint?: string; children?: ReactNode }) {
   return (
