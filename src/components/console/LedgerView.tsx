@@ -49,7 +49,7 @@ export function LedgerView({ initial, initialError }: { initial: OpsLedger; init
       <ErrorNote message={error} />
 
       <div className="overflow-x-auto border-t border-line bg-ink shadow-[inset_0_1px_3px_rgba(0,0,0,0.35)]">
-        <table className="w-full min-w-[920px] border-collapse">
+        <table className="w-full min-w-[1080px] border-collapse">
           <thead>
             <tr>
               <th className={DS_TH}><span className={DS_TH_INNER}>#</span></th>
@@ -58,8 +58,10 @@ export function LedgerView({ initial, initialError }: { initial: OpsLedger; init
               <th className={DS_TH}><span className={DS_TH_INNER}>Account</span></th>
               <th className={DS_TH}><span className={DS_TH_INNER}>Card</span></th>
               <th className={DS_TH}><span className={DS_TH_INNER}>Order</span></th>
+              <th className={DS_TH}><span className={DS_TH_INNER}>Client</span></th>
               <th className={DS_TH}><span className={DS_TH_INNER}>Amount</span></th>
-              <th className={DS_TH}><span className={DS_TH_INNER}>Balance</span></th>
+              <th className={DS_TH}><span className={DS_TH_INNER}>Card bal</span></th>
+              <th className={DS_TH}><span className={DS_TH_INNER}>Acct bal</span></th>
               <th className={DS_TH}><span className={DS_TH_INNER}>Note</span></th>
               <th className={DS_TH}><span className={DS_TH_INNER}>Hash</span></th>
             </tr>
@@ -67,7 +69,7 @@ export function LedgerView({ initial, initialError }: { initial: OpsLedger; init
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <td className="border-b border-line px-2.5 py-10 text-center font-mono text-muted" colSpan={10}>
+                <td className="border-b border-line px-2.5 py-10 text-center font-mono text-muted" colSpan={12}>
                   no entries yet
                 </td>
               </tr>
@@ -84,8 +86,10 @@ export function LedgerView({ initial, initialError }: { initial: OpsLedger; init
                   <td className={`${DS_TD} font-mono text-soft`}>{r.account_label ?? '—'}</td>
                   <td className={`${DS_TD} font-mono text-soft`}>{r.card_mask ?? '—'}</td>
                   <td className={`${DS_TD} font-mono text-soft`}>{r.dd_number ?? '—'}</td>
+                  <td className={`${DS_TD} font-mono text-soft`} title={r.client_name ?? undefined}>{r.client_name ?? '—'}</td>
                   <td className={`${DS_TD} font-mono font-semibold ${Number(r.amount) < 0 ? 'text-bad' : Number(r.amount) > 0 ? 'text-good' : 'text-muted'}`}>{delta(r)}</td>
                   <td className={`${DS_TD} font-mono`}>{r.balance_after == null ? '—' : money2(Number(r.balance_after))}</td>
+                  <td className={`${DS_TD} font-mono text-soft`}>{r.account_balance_after == null ? '—' : money2(Number(r.account_balance_after))}</td>
                   <td className={`${DS_TD} font-mono text-muted`} title={r.note ?? undefined}>{r.note ?? '—'}</td>
                   <td className={`${DS_TD} font-mono text-[11px] text-muted`} title={r.hash}>{r.hash}</td>
                 </tr>

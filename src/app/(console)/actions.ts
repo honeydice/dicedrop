@@ -112,6 +112,17 @@ export async function setClientAutoOrder(clientId: string, on: boolean): Promise
   }
 }
 
+export async function clientDeposit(clientId: string, amount: number, note?: string): Promise<Result> {
+  try {
+    const ctx = await operatorDb();
+    if (!ctx) return DENIED;
+    const { error } = await ctx.db.rpc('dd_ops_client_deposit', { p_workspace: clientId, p_amount: amount, p_note: note ?? null });
+    return done(error);
+  } catch {
+    return FAILED;
+  }
+}
+
 export async function revokeKey(id: string): Promise<Result> {
   try {
     const ctx = await operatorDb();

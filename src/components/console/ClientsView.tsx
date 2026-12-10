@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { createClientRecord, createKey, getPulseLog, getSigningSecret, resendPulse, revokeKey, rotateKey, sendTestPulse, setClientAutoOrder, setClientStatus, setKeyWebhook, type PulseLine, type Result } from '@/app/(console)/actions';
+import { clientDeposit, createClientRecord, createKey, getPulseLog, getSigningSecret, resendPulse, revokeKey, rotateKey, sendTestPulse, setClientAutoOrder, setClientStatus, setKeyWebhook, type PulseLine, type Result } from '@/app/(console)/actions';
 import { money, timeAgo } from '@/lib/format';
 import type { OpsClient } from '@/lib/types';
 import { Badge, btn, btnAccent, btnDanger, Card, Dot, ErrorNote, field, label, PageHead, TONE, when } from './ui';
@@ -27,6 +27,8 @@ export function ClientsView({ initial, initialError, baseUrl }: { initial: OpsCl
   const [hookUrl, setHookUrl] = useState('');
   const [shown, setShown] = useState<{ id: string; secret: string; copied: boolean } | null>(null);
   const [pulses, setPulses] = useState<{ id: string; lines: PulseLine[] | null } | null>(null);
+  const [depFor, setDepFor] = useState('');
+  const [depAmt, setDepAmt] = useState('');
 
   const loadPulses = async (clientId: string) => {
     const lines = await getPulseLog(clientId);
@@ -126,6 +128,12 @@ const { order } = await res.json();   // order.id, order.status
               </div>
               <dl className="flex flex-wrap gap-x-8 gap-y-2 font-mono text-xs">
                 <div>
+                  <dt className="text-muted">balance</dt>
+                  <dd className="mt-0.5 text-[13px] font-bold" style={{ color: Number(c.current_balance) < 0 ? TONE.bad : Number(c.current_balance) > 0 ? TONE.good : undefined }}>
+                    {money(Number(c.current_balance))}
+                  </dd>
+                </div>
+                <div>
                   <dt className="text-muted">pending</dt>
                   <dd className="mt-0.5 text-fg">{c.pending}</dd>
                 </div>
@@ -162,6 +170,16 @@ const { order } = await res.json();   // order.id, order.status
                   type="button"
                   className={btn}
                   onClick={() => {
+                    setDepFor(depFor === c.id ? '' : c.id);
+                    setDepAmt('');
+                  }}
+                >
+                  Deposit
+                </button>
+                <button
+                  type="button"
+                  className={btn}
+                  onClick={() => {
                     setKeyFor(keyFor === c.id ? '' : c.id);
                     setKeyName('');
                     setKeyHook('');
@@ -183,6 +201,32 @@ const { order } = await res.json();   // order.id, order.status
                 </button>
               </div>
             </div>
+
+            {depFor === c.id ? (
+              <form
+                className="flex flex-wrap items-end gap-3 border-t border-divider px-5 py-4"
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const amt = Number(depAmt);
+                  if (!Number.isFinite(amt) || amt <= 0) return;
+                  const result = await run(() => clientDeposit(c.id, amt, 'Deposit'));
+                  if (result?.ok) {
+                    setDepFor('');
+                    setDepAmt('');
+                  }
+                }}
+              >
+                <div className="flex-1 basis-44">
+                  <label htmlFor={`dep-${c.id}`} className={label}>
+                    Deposit amount (money paid in)
+                  </label>
+                  <input id={`dep-${c.id}`} type="number" min="0" step="0.01" value={depAmt} onChange={(e) => setDepAmt(e.target.value)} placeholder="1000.00" className={field} />
+                </div>
+                <button type="submit" disabled={busy || !(Number(depAmt) > 0)} className={btnAccent}>
+                  Add deposit
+                </button>
+              </form>
+            ) : null}
 
             {keyFor === c.id ? (
               <form

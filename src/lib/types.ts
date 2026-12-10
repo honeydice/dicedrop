@@ -134,7 +134,7 @@ export interface OpsClient {
   id: string;
   name: string;
   auto_order: boolean;
-  status: 'active' | 'paused';
+  status: 'active' | 'paused' | 'archived';
   created_at: string;
   orders_total: number;
   orders_24h: number;
@@ -142,6 +142,10 @@ export interface OpsClient {
   pending: number;
   issues: number;
   last_order_at: string | null;
+  /** Client wallet: money paid in minus order costs fulfilled. */
+  current_balance: number;
+  deposits_total: number;
+  charged_total: number;
   keys: OpsKey[];
 }
 
@@ -379,6 +383,10 @@ export interface OpsLedgerRow {
   account_label: string | null;
   dd_number: string | null;
   card_mask: string | null;
+  /** The client (workspace) whose order drove this entry, when it came from an order. */
+  client_name: string | null;
+  /** The account's total gift-card pool balance after this entry. */
+  account_balance_after: number | null;
   note: string | null;
   hash: string;
   at: string;
