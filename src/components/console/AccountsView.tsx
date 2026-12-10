@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { clearHold, createBrowsers, setAllWarmup, removeAccount, setOrdering, setAccountEngine, setAccountStage, setIpGate, setAccountIpGate, setIpTarget, requestIpCheck, setLiveBrowser, getAccountLog, getAccountPassword, getAllAccountLogs, type AllAccessLine, getSnapshot, requestSignin, setWarmup, updateAccount, type AccessLine, type AccountPatch, type Result } from '@/app/(console)/actions';
 import { cardLabel, money, timeAgo } from '@/lib/format';
 import type { OpsAccount, OpsAccounts, OpsDataUsage } from '@/lib/types';
-import { AccessHead, Badge, btnSq as btn, btnAccentSq as btnAccent, Dot, ErrorNote, fieldSq as field, sessionLabel, TONE } from './ui';
+import { AccessHead, Badge, btn as laneBtn, btnAccent as laneBtnAccent, btnSq as btn, btnAccentSq as btnAccent, Dot, ErrorNote, fieldSq as field, sessionLabel, TONE } from './ui';
 import { usePaged } from './Pager';
 import { useLive, useNow } from './useLive';
 import { AccountModal } from './AccountModal';
@@ -112,10 +112,10 @@ function Panel({ title, children }: { title: string; children: ReactNode }) {
 
 function Rows({ items }: { items: [string, string][] }) {
   return (
-    <dl className="space-y-2.5 font-mono text-[13px]">
+    <dl className="divide-y divide-divider border-y border-divider font-mono text-[13px]">
       {items.map(([k, v]) => (
-        <div key={k} className="flex items-baseline justify-between gap-4">
-          <dt className="shrink-0 text-muted">{k}</dt>
+        <div key={k} className="flex items-baseline justify-between gap-4 px-2.5 py-2 even:bg-ink/40">
+          <dt className="shrink-0 text-[11px] font-bold uppercase tracking-wide text-muted">{k}</dt>
           <dd className="min-w-0 truncate text-right text-fg" title={v}>
             {v}
           </dd>
@@ -139,9 +139,11 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
   // The lanes: live (order-eligible, the default), warm-up (browse-only), and archived (Trash — inert).
   const [view, setView] = useState<'live' | 'warmup' | 'archived'>('live');
   const [filter, setFilter] = useState<Filter>('all');
-  const [open, setOpen] = useState('');
-  // Accounts are grouped into one folder per supplier. One folder is open at a time.
-  const [folder, setFolder] = useState('');
+  // Live accounts start expanded by default; others collapsed. Multiple can be open at once.
+  const liveIds = () => new Set(data.accounts.filter((a) => (a.stage ?? 'live') === 'live').map((a) => a.id));
+  const [open, setOpen] = useState<Set<string>>(() => liveIds());
+  // Accounts are grouped into one folder per supplier; the main folder is open by default.
+  const [folder, setFolder] = useState('amazon');
   // The live-activity panel (warm-up page) sits below the folders and starts minimized.
   const [liveOpen, setLiveOpen] = useState(false);
   // The account-performance panel (Active accounts page) sits below the folders and starts minimized.
@@ -399,14 +401,11 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
             type="button"
             role="tab"
             aria-selected={view === v}
-            onClick={() => { setView(v); setFilter('all'); setOpen(''); }}
-            className="inline-flex min-h-[40px] items-center gap-2 rounded-none border px-4 text-sm font-semibold"
-            style={view === v
-              ? { background: 'rgb(var(--accent))', borderColor: 'rgb(var(--accent))', color: '#fff' }
-              : { background: 'transparent', borderColor: 'rgb(var(--line))', color: 'rgb(var(--muted))' }}
+            onClick={() => { setView(v); setFilter('all'); setOpen(v === 'live' ? liveIds() : new Set()); }}
+            className={`${view === v ? laneBtnAccent : laneBtn} gap-2`}
           >
             {label}
-            <span className="rounded-full px-[7px] py-0.5 font-mono text-xs" style={view === v ? { background: 'rgba(255,255,255,.22)', color: '#fff' } : { background: 'var(--chip)' }}>{n}</span>
+            <span className="rounded-full px-[7px] py-0.5 font-mono text-xs" style={view === v ? { background: 'rgba(255,255,255,.22)', color: 'rgb(var(--onaccent))' } : { background: 'var(--chip)', color: 'rgb(var(--muted))' }}>{n}</span>
           </button>
         ))}
       </div>
@@ -550,7 +549,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
               {isFolderOpen ? (
                 <div className="border-t border-divider">
         {shown.map((a) => {
-          const isOpen = open === a.id;
+          const isOpen = open.has(a.id);
           const full = Number(a.orders_today) >= Number(a.daily_order_cap);
           const st = signIn(a);
           return (
@@ -559,7 +558,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                 <button
                   type="button"
                   aria-expanded={isOpen}
-                  onClick={() => setOpen(isOpen ? '' : a.id)}
+                  onClick={() => setOpen((prev) => { const n = new Set(prev); if (n.has(a.id)) n.delete(a.id); else n.add(a.id); return n; })}
                   className="flex min-h-[48px] min-w-0 flex-1 basis-full items-center gap-3 bg-transparent py-2 pl-4 pr-3 text-left hover:bg-raised/60 sm:basis-auto sm:gap-6 sm:pl-12 sm:pr-2"
                 >
                   <span className="flex min-w-0 flex-1 items-center gap-3 sm:w-[300px] sm:flex-none sm:shrink-0">
