@@ -774,7 +774,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                               <>
                                 <button type="button" role="menuitem" className={MI} onClick={() => { setMenuId(''); if (window.confirm(`Move ${a.label} to Trash? It stops all activity but is kept so you can restore it.`)) void run(() => setAccountStage(a.id, 'archived')); }}>Move to Trash</button>
                                 {a.hold_reason ? <button type="button" role="menuitem" className={MI} onClick={() => { setMenuId(''); void run(() => clearHold(a.id)); }}>Account verified · clear hold</button> : null}
-                                <button type="button" role="menuitem" className={MI} onClick={() => { setMenuId(''); void patch(a.id, { status: paused ? 'active' : 'paused' }); }}>{paused ? 'Resume account' : 'Pause account (stops everything)'}</button>
+                                <button type="button" role="menuitem" className={MI} onClick={() => { setMenuId(''); void patch(a.id, { status: paused ? 'active' : 'paused' }); }}>{paused ? 'Resume' : 'Pause'}</button>
                               </>
                             )}
                           </div>
