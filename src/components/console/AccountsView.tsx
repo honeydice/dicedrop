@@ -9,7 +9,29 @@ import { usePaged } from './Pager';
 import { useLive, useNow } from './useLive';
 import { AccountModal } from './AccountModal';
 
-type Filter = 'all' | 'ready' | 'attention' | 'paused' | 'unassigned';
+type Cat = 'active' | 'ordering_off' | 'warmup' | 'paused' | 'issue' | 'flagged';
+type Filter = 'all' | Cat;
+
+// Which status bucket an account falls in (mirrors statusOf's precedence), for sorting + filtering.
+function statusCategory(a: OpsAccount): Cat {
+  if (a.hold_reason) return 'flagged';
+  if (a.robot_check_at) return 'issue';
+  if (a.status === 'locked' || a.session_state === 'locked') return 'issue';
+  if (a.browser_state === 'open' && (a.browser_note ?? '').startsWith('NEEDS YOU')) return 'issue';
+  if (a.session_state === 'verification') return 'issue';
+  if (a.box_id && a.box_online !== true) return 'issue';
+  if (a.session_state === 'needs_sign_in') return 'issue';
+  if (a.status === 'paused') return 'paused';
+  if (!a.box_id) return 'issue';
+  if (a.signin_requested_at || a.browser_state || a.in_use_elsewhere) return 'active';
+  if (isWarming(a)) return 'warmup';
+  if (a.ordering_enabled === false) return 'ordering_off';
+  if (a.session_state !== 'signed_in') return 'issue';
+  return 'active';
+}
+
+// Sort relevancy: healthy & working first, problems lower, flagged always last.
+const CAT_RANK: Record<Cat, number> = { active: 0, ordering_off: 1, warmup: 2, paused: 3, issue: 4, flagged: 5 };
 
 function needsAttention(a: OpsAccount): boolean {
   return Boolean(a.hold_reason) || Boolean(a.robot_check_at) || (a.browser_note ?? '').startsWith('NEEDS YOU') || a.status === 'locked' || a.session_state === 'needs_sign_in' || a.session_state === 'verification' || a.session_state === 'locked';
@@ -262,30 +284,24 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
 
   const patch = (id: string, p: AccountPatch) => run(() => updateAccount(id, p));
 
-  const counts = useMemo(
-    () => ({
-      all: data.accounts.length,
-      ready: data.accounts.filter(isReady).length,
-      attention: data.accounts.filter(needsAttention).length,
-      paused: data.accounts.filter((a) => a.status === 'paused').length,
-      unassigned: data.accounts.filter((a) => !a.box_id).length,
-    }),
-    [data.accounts],
-  );
+  const counts = useMemo(() => {
+    const c: Record<'all' | Cat, number> = { all: data.accounts.length, active: 0, ordering_off: 0, warmup: 0, paused: 0, issue: 0, flagged: 0 };
+    for (const a of data.accounts) c[statusCategory(a)]++;
+    return c;
+  }, [data.accounts]);
 
   const suppliers = Array.from(new Set(['amazon', ...data.accounts.map((a) => a.supplier || 'amazon')])).sort();
   const liveCount = data.accounts.filter((a) => (a.stage ?? 'live') === 'live').length;
   const warmupCount = data.accounts.filter((a) => (a.stage ?? 'live') === 'warmup').length;
   const archivedCount = data.accounts.filter((a) => (a.stage ?? 'live') === 'archived').length;
-  const rows = data.accounts.filter((a) => {
-    if ((a.stage ?? 'live') !== view) return false;
-    if ((a.supplier || 'amazon') !== folder) return false;
-    if (filter === 'ready') return isReady(a);
-    if (filter === 'attention') return needsAttention(a);
-    if (filter === 'paused') return a.status === 'paused';
-    if (filter === 'unassigned') return !a.box_id;
-    return true;
-  });
+  const rows = data.accounts
+    .filter((a) => {
+      if ((a.stage ?? 'live') !== view) return false;
+      if ((a.supplier || 'amazon') !== folder) return false;
+      if (filter !== 'all' && statusCategory(a) !== filter) return false;
+      return true;
+    })
+    .sort((x, y) => CAT_RANK[statusCategory(x)] - CAT_RANK[statusCategory(y)] || x.label.localeCompare(y.label));
 
   const { shown, pager } = usePaged(rows, `${view}:${folder}:${filter}`);
   const ordersToday = data.accounts.reduce((sum, a) => sum + Number(a.orders_today), 0);
@@ -295,10 +311,10 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
     <>
       <AccessHead
         title="Accounts"
-        meta={`${counts.ready} of ${counts.all} ready`}
+        meta={`${counts.active} of ${counts.all} active`}
         stats={[
-          { label: 'Ready', value: `${counts.ready} / ${counts.all}`, tone: counts.ready > 0 ? 'good' : undefined },
-          { label: 'Need attention', value: String(counts.attention), tone: counts.attention > 0 ? 'bad' : undefined },
+          { label: 'Active', value: `${counts.active} / ${counts.all}`, tone: counts.active > 0 ? 'good' : undefined },
+          { label: 'Need attention', value: String(counts.issue + counts.flagged), tone: counts.issue + counts.flagged > 0 ? 'bad' : undefined },
           { label: 'Orders today', value: `${ordersToday} / ${capacity}` },
         ]}
       >
@@ -442,17 +458,17 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
       ) : null}
 
       <div role="tablist" aria-label="Account filter" className="-mx-3 mb-4 flex gap-1 overflow-x-auto border-b border-line px-3 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden">
-        {(['all', 'ready', 'attention', 'paused', 'unassigned'] as Filter[]).map((f) => (
+        {(['all', 'active', 'ordering_off', 'warmup', 'paused', 'issue', 'flagged'] as Filter[]).map((f) => (
           <button
             key={f}
             type="button"
             role="tab"
             aria-selected={filter === f}
             onClick={() => setFilter(f)}
-            className="-mb-px inline-flex min-h-[44px] shrink-0 items-center gap-2 border-b-2 bg-transparent px-3 text-sm font-medium capitalize sm:px-3.5"
+            className="-mb-px inline-flex min-h-[44px] shrink-0 items-center gap-2 border-b-2 bg-transparent px-3 text-sm font-medium sm:px-3.5"
             style={{ borderBottomColor: filter === f ? 'rgb(var(--accent))' : 'transparent', color: filter === f ? 'rgb(var(--strong))' : 'rgb(var(--muted))' }}
           >
-            {f === 'attention' ? 'Needs attention' : f}
+            {({ all: 'All', active: 'Active', ordering_off: 'Ordering Off', warmup: 'Warm-Up', paused: 'Paused', issue: 'Issue', flagged: 'Flagged' } as Record<Filter, string>)[f]}
             <span className="rounded-full bg-chip px-[7px] py-0.5 font-mono text-xs text-soft">{counts[f]}</span>
           </button>
         ))}

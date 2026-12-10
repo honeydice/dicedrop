@@ -3,7 +3,19 @@
 import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { money, timeAgo } from '@/lib/format';
 import type { OpsOrder, OpsOrders, OrderStatus } from '@/lib/types';
-import { AccessHead, Badge, Card, ErrorNote, fieldSq } from './ui';
+import { AccessHead, Badge, Card, CHIP, type ChipTone, ErrorNote, fieldSq, statusChipClasses } from './ui';
+
+// Order statuses mapped onto the shared status palette (green/blue/amber/red/grey).
+const STATUS_TONE: Record<string, ChipTone> = {
+  pending: 'muted',
+  ordering: 'accent',
+  ordered: 'accent',
+  shipped: 'accent',
+  delivered: 'good',
+  issue: 'bad',
+  held: 'warn',
+  cancelled: 'muted',
+};
 import { usePaged } from './Pager';
 import { useLive, useNow } from './useLive';
 
@@ -308,7 +320,6 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
             <tbody>
         {shown.map((o) => {
           const look = LOOK[o.status] ?? LOOK.pending;
-          const pill = PILL[o.status] ?? PILL.pending;
           const isOpen = open === o.id;
           const fresh = now !== null && now - new Date(o.updated_at).getTime() < 60000;
           const total = o.buy_cost ?? o.checkout?.total ?? null;
@@ -361,17 +372,14 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                 <td className={`${DS_TD} font-mono text-muted`}>{o.account_label ?? '—'}</td>
                 <td className={DS_TD}>
                   <span
-                    className="inline-block border px-2 py-0.5 font-mono text-[10px] font-bold uppercase"
+                    className={`${CHIP} ${statusChipClasses(
+                      needsHelp(o) || o.return_state === 'in_progress'
+                        ? 'warn'
+                        : o.return_state === 'completed'
+                          ? 'good'
+                          : STATUS_TONE[o.status] ?? 'muted',
+                    )}`}
                     title={[o.return_state === 'in_progress' ? 'Return in progress — DiceDrop is watching Amazon' : o.return_state === 'completed' ? 'Return received / refunded' : note].filter(Boolean).join('')}
-                    style={
-                      needsHelp(o)
-                        ? { borderColor: 'rgba(245,158,11,0.5)', background: 'rgba(245,158,11,0.14)', color: '#f59e0b' }
-                        : o.return_state === 'in_progress'
-                          ? { borderColor: 'rgba(245,158,11,0.5)', background: 'rgba(245,158,11,0.14)', color: '#f59e0b' }
-                          : o.return_state === 'completed'
-                            ? { borderColor: 'rgba(74,222,128,0.5)', background: 'rgba(74,222,128,0.14)', color: '#4ade80' }
-                            : { borderColor: pill.fg, background: pill.bg, color: pill.fg }
-                    }
                   >
                     {needsHelp(o) ? 'help' : o.return_state === 'in_progress' ? 'return' : o.return_state === 'completed' ? 'returned' : o.status}
                   </span>
