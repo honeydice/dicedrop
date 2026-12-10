@@ -78,20 +78,6 @@ function googleWarmth(a: OpsAccount): string {
 }
 
 /** One-line summary of the account's last IP-gate check. */
-function ipSummary(a: OpsAccount): string {
-  if (a.ip_check_requested_at) return 'checking…';
-  const l = a.ip_last as (OpsAccount['ip_last'] & { error?: string }) | null | undefined;
-  if (l && l.error && !l.ip) return `couldn't check: ${l.error}`;
-  if (!l || !l.ip) {
-    if (a.ip_home_carrier || a.ip_home_region) return `home: ${[a.ip_home_carrier, a.ip_home_region].filter(Boolean).join(', ')}`;
-    return 'not checked yet';
-  }
-  const verdict = l.pass ? '✓ clean' : '✗ flagged';
-  const mob = l.is_mobile ? 'mobile' : 'non-mobile';
-  const tr = l.tried && l.tried > 1 ? ` · ${l.tried} tries` : '';
-  return `${l.ip} · ${l.carrier || '?'} · ${mob} · ${verdict}${tr}`;
-}
-
 function tone(a: OpsAccount): string {
   if (needsAttention(a)) return a.status === 'locked' || a.session_state === 'locked' ? TONE.bad : TONE.warn;
   if (a.status === 'paused') return TONE.muted;
@@ -814,7 +800,6 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                           ['address', a.exit_ip_info ? a.exit_ip_info.replace(/^AS\d+\s+/, '').split(' · ').slice(0, 2).join(' · ') : a.exit_ip ?? (a.engine === 'multilogin' ? 'from the Multilogin profile' : a.proxy_label ?? 'no proxy')],
                           ['card', a.card_bank ? cardLabel(a.card_bank, a.card_last4) : 'none'],
                           ['password · two-step', `${a.password_set ? 'saved' : 'not set'} · ${a.totp_enabled ? 'on' : 'off'}`],
-                          ['ip check', ipSummary(a)],
                         ]}
                       />
                       <div className="mt-3 flex items-center gap-3">
@@ -834,13 +819,61 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                           })}
                         </select>
                       </div>
-                      <div className="mt-3 flex items-center gap-3">
-                        <span className="font-mono text-xs text-muted">ip gate</span>
-                        <button type="button" disabled={busy} className={btn}
-                          style={a.ip_gate_on ? { borderColor: TONE.good, color: TONE.good } : { borderColor: 'rgb(var(--line))', color: 'rgb(var(--muted))' }}
-                          onClick={() => void run(() => setAccountIpGate(a.id, !a.ip_gate_on))}>
-                          {a.ip_gate_on ? 'on · checked before open' : 'off'}
-                        </button>
+                      <div className="mt-4 border-t border-divider pt-3">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-xs text-muted">ip gate</span>
+                          <div className="inline-flex overflow-hidden border border-edge" role="group" aria-label={`IP gate for ${a.label}`}>
+                            <button
+                              type="button"
+                              disabled={busy || a.ip_gate_on}
+                              className="px-3 py-1 font-mono text-[12px] font-semibold disabled:cursor-default"
+                              style={a.ip_gate_on ? { background: 'rgba(52,211,153,0.18)', color: 'rgb(52,211,153)' } : { color: 'rgb(var(--muted))' }}
+                              onClick={() => void run(() => setAccountIpGate(a.id, true))}
+                            >
+                              ON
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy || !a.ip_gate_on}
+                              className="border-l border-edge px-3 py-1 font-mono text-[12px] font-semibold disabled:cursor-default"
+                              style={!a.ip_gate_on ? { background: 'rgba(250,204,21,0.18)', color: 'rgb(250,204,21)' } : { color: 'rgb(var(--muted))' }}
+                              onClick={() => void run(() => setAccountIpGate(a.id, false))}
+                            >
+                              OFF
+                            </button>
+                          </div>
+                          <span className="font-mono text-[11px] text-muted">{a.ip_gate_on ? 'checks the IP before opening the account' : 'not checking the IP'}</span>
+                        </div>
+                        {(() => {
+                          const ipl = a.ip_last as (OpsAccount['ip_last'] & { error?: string }) | null | undefined;
+                          const checking = Boolean(a.ip_check_requested_at);
+                          const hasIp = Boolean(ipl?.ip);
+                          const desc = checking
+                            ? 'checking…'
+                            : hasIp
+                            ? `${ipl?.ip} · ${ipl?.carrier || '?'} · ${ipl?.is_mobile ? 'mobile' : 'non-mobile'}`
+                            : (a.ip_home_carrier || a.ip_home_region)
+                            ? `home: ${[a.ip_home_carrier, a.ip_home_region].filter(Boolean).join(', ')}`
+                            : 'not checked yet';
+                          const clean = hasIp ? Boolean(ipl?.pass) : null;
+                          return (
+                            <div className="mt-2 flex flex-wrap items-center gap-2">
+                              {!a.ip_gate_on ? (
+                                <span className="shrink-0 border border-edge px-1.5 py-px font-mono text-[10px] font-bold uppercase text-muted">off · unavailable</span>
+                              ) : clean !== null ? (
+                                <span
+                                  className="shrink-0 border px-1.5 py-px font-mono text-[10px] font-bold uppercase"
+                                  style={clean
+                                    ? { borderColor: 'rgba(52,211,153,0.5)', background: 'rgba(52,211,153,0.12)', color: 'rgb(52,211,153)' }
+                                    : { borderColor: 'rgba(255,120,120,0.5)', background: 'rgba(255,120,120,0.12)', color: 'rgb(255,120,120)' }}
+                                >
+                                  {clean ? 'clean' : 'flagged'}
+                                </span>
+                              ) : null}
+                              <span className="min-w-0 font-mono text-[12px] text-soft">{desc}</span>
+                            </div>
+                          );
+                        })()}
                       </div>
                       <div className="mt-3 flex items-center gap-3">
                         <label htmlFor={`ipt-${a.id}`} className="font-mono text-xs text-muted">ip target</label>
