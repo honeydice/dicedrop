@@ -163,6 +163,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
   const [pw, setPw] = useState<{ id: string; value: string; copied: boolean } | null>(null);
   const [epw, setEpw] = useState<{ id: string; value: string; copied: boolean } | null>(null);
   const [menuId, setMenuId] = useState('');
+  const [pwOpen, setPwOpen] = useState<Set<string>>(() => new Set());
   const amzPwRef = useRef<Record<string, HTMLInputElement | null>>({});
   const emailPwRef = useRef<Record<string, HTMLInputElement | null>>({});
   const [allLogs, setAllLogs] = useState<{ reason: string; lines: AllAccessLine[] | null } | null>(null);
@@ -892,7 +893,19 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                   </div>
 
                   <div className="mt-4 border border-line bg-panel">
-                    <div className="border-b border-edge bg-raised px-3 py-2 font-mono text-[11px] font-bold uppercase tracking-wider text-muted">passwords</div>
+                    <button
+                      type="button"
+                      aria-expanded={pwOpen.has(a.id)}
+                      onClick={() => setPwOpen((prev) => { const n = new Set(prev); if (n.has(a.id)) n.delete(a.id); else n.add(a.id); return n; })}
+                      className="flex w-full items-center gap-2 border-b border-edge bg-raised px-3 py-2 text-left font-mono text-[11px] font-bold uppercase tracking-wider text-muted hover:text-fg"
+                    >
+                      <span aria-hidden="true" className="w-3 text-[13px]">{pwOpen.has(a.id) ? '▾' : '▸'}</span>
+                      passwords
+                      <span className="ml-auto font-mono text-[10px] normal-case tracking-normal text-muted">
+                        {a.password_set ? 'amazon ✓' : 'amazon —'} · {a.email_password_set ? 'email ✓' : 'email —'}
+                      </span>
+                    </button>
+                    {pwOpen.has(a.id) ? (
                     <div className="divide-y divide-divider">
                       {/* Amazon password */}
                       <div className="px-3 py-3">
@@ -937,6 +950,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                         </div>
                       </div>
                     </div>
+                    ) : null}
                   </div>
 
                   {a.hold_reason ? (
