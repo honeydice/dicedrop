@@ -125,6 +125,9 @@ function Rows({ items }: { items: [string, string][] }) {
   );
 }
 
+// Shared column template so the account-list header and rows line up like the Orders/Funding grids.
+const ROW_GRID = 'sm:grid sm:grid-cols-[minmax(200px,1.5fr)_116px_minmax(150px,1fr)_minmax(180px,1.4fr)_92px_190px]';
+
 function fmtBytes(n: number): string {
   const b = Number(n) || 0;
   if (b >= 1e9) return (b / 1e9).toFixed(b >= 1e10 ? 0 : 1) + ' GB';
@@ -139,9 +142,8 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
   // The lanes: live (order-eligible, the default), warm-up (browse-only), and archived (Trash — inert).
   const [view, setView] = useState<'live' | 'warmup' | 'archived'>('live');
   const [filter, setFilter] = useState<Filter>('all');
-  // Live accounts start expanded by default; others collapsed. Multiple can be open at once.
-  const liveIds = () => new Set(data.accounts.filter((a) => (a.stage ?? 'live') === 'live').map((a) => a.id));
-  const [open, setOpen] = useState<Set<string>>(() => liveIds());
+  // Per-account detail panels stay collapsed by default; several can be open at once.
+  const [open, setOpen] = useState<Set<string>>(() => new Set());
   // Accounts are grouped into one folder per supplier; the main folder is open by default.
   const [folder, setFolder] = useState('amazon');
   // The live-activity panel (warm-up page) sits below the folders and starts minimized.
@@ -401,7 +403,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
             type="button"
             role="tab"
             aria-selected={view === v}
-            onClick={() => { setView(v); setFilter('all'); setOpen(v === 'live' ? liveIds() : new Set()); }}
+            onClick={() => { setView(v); setFilter('all'); setOpen(new Set()); }}
             className={`${view === v ? laneBtnAccent : laneBtn} gap-2`}
           >
             {label}
@@ -548,67 +550,86 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
               </button>
               {isFolderOpen ? (
                 <div className="border-t border-divider">
+        <div className={`hidden border-b border-edge bg-raised font-mono text-[11px] font-bold uppercase tracking-wide text-soft sm:grid ${ROW_GRID}`}>
+          <span className="border-r border-divider px-3 py-1.5 sm:pl-6">Account</span>
+          <span className="border-r border-divider px-2.5 py-1.5">Status</span>
+          <span className="border-r border-divider px-2.5 py-1.5">Box</span>
+          <span className="border-r border-divider px-2.5 py-1.5">Email</span>
+          <span className="border-r border-divider px-2.5 py-1.5 text-right">Today</span>
+          <span className="px-2.5 py-1.5 text-right">Code</span>
+        </div>
         {shown.map((a) => {
           const isOpen = open.has(a.id);
           const full = Number(a.orders_today) >= Number(a.daily_order_cap);
           const st = signIn(a);
           return (
             <div key={a.id} className="border-b border-divider last:border-b-0">
-              <div className="flex flex-wrap items-center gap-x-2 sm:flex-nowrap sm:pr-4">
-                <button
-                  type="button"
-                  aria-expanded={isOpen}
-                  onClick={() => setOpen((prev) => { const n = new Set(prev); if (n.has(a.id)) n.delete(a.id); else n.add(a.id); return n; })}
-                  className="flex min-h-[48px] min-w-0 flex-1 basis-full items-center gap-3 bg-transparent py-2 pl-4 pr-3 text-left hover:bg-raised/60 sm:basis-auto sm:gap-6 sm:pl-12 sm:pr-2"
-                >
-                  <span className="flex min-w-0 flex-1 items-center gap-3 sm:w-[300px] sm:flex-none sm:shrink-0">
-                    <Dot color={st.color} />
-                    <span className="shrink-0 font-mono text-[13px] font-medium text-fg">{a.label}</span>
+              <div
+                role="button"
+                tabIndex={0}
+                aria-expanded={isOpen}
+                onClick={() => setOpen((prev) => { const n = new Set(prev); if (n.has(a.id)) n.delete(a.id); else n.add(a.id); return n; })}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen((prev) => { const n = new Set(prev); if (n.has(a.id)) n.delete(a.id); else n.add(a.id); return n; }); } }}
+                className={`grid cursor-pointer grid-cols-1 items-stretch hover:bg-raised/60 ${ROW_GRID}`}
+              >
+                {/* Account */}
+                <div className="flex min-w-0 items-center gap-2 border-divider px-3 py-2 sm:border-r sm:pl-6">
+                  <span aria-hidden="true" className="w-3 shrink-0 font-mono text-[11px] text-muted">{isOpen ? '▾' : '▸'}</span>
+                  <Dot color={st.color} />
+                  <span className="shrink-0 font-mono text-[13px] font-medium text-fg">{a.label}</span>
+                  <span
+                    className="shrink-0 rounded px-1.5 py-px font-mono text-[10px] font-semibold"
+                    style={a.country === 'il'
+                      ? { background: 'rgba(37,99,235,0.20)', color: 'rgb(96,165,250)' }
+                      : { background: 'rgba(96,165,250,0.12)', color: 'rgb(147,197,253)' }}
+                  >
+                    {a.country === 'il' ? 'ISRAEL' : 'US'}
+                  </span>
+                  {(() => {
+                    const d = daysWarming(a);
+                    if (d === null) return null;
+                    return (
+                      <span
+                        className="hidden shrink-0 rounded px-1.5 py-px font-mono text-[10px] font-semibold lg:inline"
+                        style={{ background: 'rgba(52,211,153,0.14)', color: 'rgb(52,211,153)' }}
+                        title={a.warmup_started_at ? `Warming since ${new Date(a.warmup_started_at).toLocaleDateString()}` : undefined}
+                      >
+                        {d >= 1 ? `${d} Day${d === 1 ? '' : 's'} Warming` : 'Warming · Day 1'}
+                      </span>
+                    );
+                  })()}
+                  {a.non_prime ? (
                     <span
                       className="shrink-0 rounded px-1.5 py-px font-mono text-[10px] font-semibold"
-                      style={a.country === 'il'
-                        ? { background: 'rgba(37,99,235,0.20)', color: 'rgb(96,165,250)' }
-                        : { background: 'rgba(96,165,250,0.12)', color: 'rgb(147,197,253)' }}
+                      style={{ background: 'rgba(250,204,21,0.14)', color: 'rgb(250,204,21)' }}
+                      title="Non-Prime account — only orders with a base cost of $35+ are sent to it"
                     >
-                      {a.country === 'il' ? 'ISRAEL' : 'US'}
+                      Non-Prime
                     </span>
-                    {(() => {
-                      const d = daysWarming(a);
-                      if (d === null) return null;
-                      return (
-                        <span
-                          className="shrink-0 rounded px-1.5 py-px font-mono text-[10px] font-semibold"
-                          style={{ background: 'rgba(52,211,153,0.14)', color: 'rgb(52,211,153)' }}
-                          title={a.warmup_started_at ? `Warming since ${new Date(a.warmup_started_at).toLocaleDateString()}` : undefined}
-                        >
-                          {d >= 1 ? `${d} Day${d === 1 ? '' : 's'} Warming` : 'Warming · Day 1'}
-                        </span>
-                      );
-                    })()}
-                    {a.non_prime ? (
-                      <span
-                        className="shrink-0 rounded px-1.5 py-px font-mono text-[10px] font-semibold"
-                        style={{ background: 'rgba(250,204,21,0.14)', color: 'rgb(250,204,21)' }}
-                        title="Non-Prime account — only orders with a base cost of $35+ are sent to it"
-                      >
-                        Non-Prime
-                      </span>
-                    ) : null}
-                    <span className="min-w-0 flex-1 truncate font-mono text-xs" style={{ color: st.color }} title={st.text}>
-                      {st.text}
-                    </span>
+                  ) : null}
+                </div>
+                {/* Status */}
+                <div className="flex min-w-0 items-center border-divider px-2.5 py-2 sm:border-r">
+                  <span className="truncate font-mono text-xs" style={{ color: st.color }} title={st.text}>
+                    {st.text}
+                    {a.current_order ? ` · placing ${a.current_order}` : ''}
                   </span>
-                  <span className="hidden min-w-0 flex-1 truncate font-mono text-xs text-muted sm:block">
-                    {[a.login_email, a.box_name ?? 'no vps', a.engine === 'multilogin' ? 'Multilogin' : 'Kameleo'].filter(Boolean).join('  ·  ')}
-                    {a.ordering_enabled === false ? <span className="ml-3" style={{ color: TONE.warn }}>ordering off</span> : null}
-                    {a.last_error && !a.robot_check_at ? <span className="ml-3 text-bad">{a.last_error}</span> : null}
-                    {a.current_order ? <span className="ml-3">placing {a.current_order}</span> : null}
-                  </span>
-                  <span className="shrink-0 whitespace-nowrap text-right font-mono text-xs sm:w-[110px]" style={{ color: full ? TONE.warn : 'rgb(var(--muted))' }}>
-                    {a.orders_today} / {a.daily_order_cap} today
-                  </span>
-                </button>
-                <div className="flex w-full shrink-0 items-center justify-start gap-1.5 pb-2.5 pl-[38px] sm:w-[172px] sm:justify-end sm:pb-0 sm:pl-0">
+                </div>
+                {/* Box */}
+                <div className="flex min-w-0 items-center gap-2 border-divider px-2.5 py-2 font-mono text-xs text-muted sm:border-r">
+                  <span className="truncate">{[a.box_name ?? 'no vps', a.engine === 'multilogin' ? 'Multilogin' : 'Kameleo'].join(' · ')}</span>
+                  {a.ordering_enabled === false ? <span className="shrink-0" style={{ color: TONE.warn }}>ordering off</span> : null}
+                </div>
+                {/* Email */}
+                <div className="flex min-w-0 items-center border-divider px-2.5 py-2 sm:border-r">
+                  <span className="truncate font-mono text-xs text-muted" title={a.login_email ?? ''}>{a.login_email ?? '—'}</span>
+                </div>
+                {/* Today */}
+                <div className="flex items-center justify-start px-3 pb-1 font-mono text-xs sm:justify-end sm:border-r sm:px-2.5 sm:py-2" style={{ color: full ? TONE.warn : 'rgb(var(--muted))' }}>
+                  {a.orders_today} / {a.daily_order_cap}<span className="ml-1 sm:hidden"> today</span>
+                </div>
+                {/* Code / actions */}
+                <div className="flex items-center justify-start gap-1.5 px-3 pb-2.5 pt-0 sm:justify-end sm:px-2.5 sm:py-1.5" onClick={(e) => e.stopPropagation()} role="presentation">
                   {a.totp_enabled ? (
                     <>
                       <button
