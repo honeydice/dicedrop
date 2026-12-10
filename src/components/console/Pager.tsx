@@ -5,17 +5,17 @@ import { useEffect, useState, type ReactNode } from 'react';
 export const PAGE_SIZE = 20;
 
 /** Shows 20 entries at a time. The page bar appears only once a list passes 20. */
-export function usePaged<T>(items: T[], resetKey = ''): { shown: T[]; pager: ReactNode } {
+export function usePaged<T>(items: T[], resetKey = '', pageSize: number = PAGE_SIZE): { shown: T[]; pager: ReactNode } {
   const [page, setPage] = useState(1);
-  const pages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+  const pages = Math.max(1, Math.ceil(items.length / pageSize));
   useEffect(() => setPage(1), [resetKey]);
   const current = Math.min(page, pages);
-  const start = (current - 1) * PAGE_SIZE;
-  const shown = items.slice(start, start + PAGE_SIZE);
+  const start = (current - 1) * pageSize;
+  const shown = items.slice(start, start + pageSize);
   const btn = 'inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-edge bg-raised px-3 font-mono text-[13px] text-fg disabled:opacity-40';
 
   const pager =
-    items.length > PAGE_SIZE ? (
+    items.length > pageSize ? (
       <nav aria-label="Pages" className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-raised px-5 py-3">
         <span className="font-mono text-[13px] text-muted">
           {start + 1}-{start + shown.length} of {items.length}

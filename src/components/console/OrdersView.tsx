@@ -131,7 +131,7 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
   const hiddenCount = useMemo(() => matched.filter((o) => o.hidden_at).length, [matched]);
   const searched = useMemo(() => matched.filter((o) => (showHidden ? !!o.hidden_at : !o.hidden_at)), [matched, showHidden]);
   const rows = useMemo(() => searched.filter((o) => tab === 'all' || o.status === tab), [searched, tab]);
-  const { shown, pager } = usePaged(rows, tab);
+  const { shown, pager } = usePaged(rows, tab, 50);
 
   // Recheck: where the VPS is, read every 3 seconds until it is done (10 minutes at most).
   const [recheck, setRecheck] = useState<Record<string, { step: string; done: boolean }>>({});

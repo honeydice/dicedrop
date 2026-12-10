@@ -3,6 +3,7 @@
 import { type ChangeEvent, useMemo, useRef, useState } from 'react';
 import type { OpsCard, OpsCards } from '@/lib/types';
 import { AccessHead, Card, ErrorNote, btn, btnAccent, td, th } from './ui';
+import { usePaged } from './Pager';
 import { useLive } from './useLive';
 
 type Staged = { brand: string; value: number; code: string };
@@ -68,6 +69,7 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
   const rows = useMemo(() => {
     return data.cards.filter((c) => (filt === 'all' || c.status === filt) && (den === 'all' || c.face_value === den));
   }, [data.cards, filt, den]);
+  const { shown, pager } = usePaged(rows, `${filt}:${den}`, 50);
 
   function review(text: string) {
     const parsed = parseCsv(text);
@@ -273,7 +275,7 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
                   </td>
                 </tr>
               ) : (
-                rows.slice(0, 300).map((c) => (
+                shown.map((c) => (
                   <tr key={c.id} className="bg-ink even:bg-panel/40 hover:bg-raised">
                     <td className={`${DS_TD} font-mono text-soft`}>
                       {revealed[c.id] ?? c.code_mask}
@@ -302,13 +304,14 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
             </tbody>
           </table>
         </div>
-        <div className="flex items-center justify-between border-t border-line px-4 py-2.5 font-mono text-[11px] text-muted sm:px-5">
-          <span>
-            {rows.length} card{rows.length === 1 ? '' : 's'}
-            {rows.length > 300 ? ' · showing 300' : ''}
-          </span>
-          <span>newest first</span>
-        </div>
+        {pager ?? (
+          <div className="flex items-center justify-between border-t border-line px-4 py-2.5 font-mono text-[11px] text-muted sm:px-5">
+            <span>
+              {rows.length} card{rows.length === 1 ? '' : 's'}
+            </span>
+            <span>newest first</span>
+          </div>
+        )}
       </Card>
     </>
   );

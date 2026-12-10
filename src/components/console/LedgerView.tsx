@@ -2,6 +2,7 @@
 
 import type { OpsLedger, OpsLedgerRow } from '@/lib/types';
 import { ErrorNote } from './ui';
+import { usePaged } from './Pager';
 import { useLive } from './useLive';
 
 const DS_TH = 'sticky top-0 z-[1] bg-panel p-0';
@@ -32,10 +33,19 @@ const KIND_LABEL: Record<OpsLedgerRow['kind'], string> = {
 export function LedgerView({ initial, initialError }: { initial: OpsLedger; initialError: string }) {
   const { data, error } = useLive<OpsLedger>('dd_ops_ledger', undefined, initial, initialError, 15000);
   const rows = data.rows ?? [];
+  const { shown, pager } = usePaged(rows, '', 50);
 
   return (
     <>
-      <h1 className="mb-4 font-display text-[22px] font-bold tracking-tight text-fg">Ledger</h1>
+      <div className="mb-4 flex items-center gap-3">
+        <a
+          href="/funding"
+          className="inline-flex min-h-[32px] items-center border border-edge bg-raised px-3 font-mono text-[12px] text-soft hover:text-fg"
+        >
+          ← Cards
+        </a>
+        <h1 className="font-display text-[22px] font-bold tracking-tight text-fg">Ledger</h1>
+      </div>
       <ErrorNote message={error} />
 
       <div className="overflow-x-auto border-t border-line bg-ink shadow-[inset_0_1px_3px_rgba(0,0,0,0.35)]">
@@ -62,7 +72,7 @@ export function LedgerView({ initial, initialError }: { initial: OpsLedger; init
                 </td>
               </tr>
             ) : (
-              rows.map((r) => (
+              shown.map((r) => (
                 <tr key={r.id} className="even:bg-panel/40 hover:bg-raised">
                   <td className={`${DS_TD} font-mono text-muted`}>{r.seq}</td>
                   <td className={`${DS_TD} font-mono text-muted`}>{r.at}</td>
@@ -79,6 +89,7 @@ export function LedgerView({ initial, initialError }: { initial: OpsLedger; init
             )}
           </tbody>
         </table>
+        {pager}
       </div>
     </>
   );
