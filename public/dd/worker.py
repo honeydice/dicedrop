@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.59.0"
+VERSION = "0.60.0"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -790,7 +790,7 @@ def restore_stderr(saved):
 MLX_API = "https://api.multilogin.com"
 MLX_LAUNCHER = "https://launcher.mlx.yt:45001"
 MLX_DEB = "https://mlxdists.s3.eu-west-3.amazonaws.com/mlx/latest/multiloginx-amd64.deb"
-mlx_state = {"token": "", "at": 0.0, "agent": None, "screen": None}
+mlx_state = {"token": "", "at": 0.0, "agent": None, "screen": None, "down_at": 0.0}
 mlx_guard = threading.Lock()
 
 
@@ -871,6 +871,7 @@ def ensure_mlx_agent():
     with mlx_guard:
         ensure_graphics()
         if mlx_launcher_up():
+            mlx_state["down_at"] = 0.0
             return
         env = dict(os.environ, DEBIAN_FRONTEND="noninteractive")
         tool = shutil.which("mlx")
@@ -899,6 +900,13 @@ def ensure_mlx_agent():
             if not tool:
                 raise Stop("Multilogin was downloaded but its program was not found on the box. " + (done.stderr or done.stdout)[-300:])
         if mlx_state["screen"] is None or mlx_state["screen"].poll() is not None:
+            # After a full VPS reboot the virtual screen is gone but a stale lock can survive and block Xvfb :99
+            # from starting again (which leaves Multilogin with no display). Clear it first so the display comes back.
+            for stale in ("/tmp/.X99-lock", "/tmp/.X11-unix/X99"):
+                try:
+                    os.remove(stale)
+                except Exception:
+                    pass
             mlx_state["screen"] = subprocess.Popen(["Xvfb", ":99", "-screen", "0", "1920x1080x24", "-nolisten", "tcp"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             time.sleep(1.5)
         log("starting the Multilogin agent")
@@ -906,6 +914,7 @@ def ensure_mlx_agent():
         mlx_state["agent"] = subprocess.Popen([tool], env=dict(os.environ, DISPLAY=":99", HOME=os.environ.get("HOME") or "/root"), stdout=out, stderr=out)
         for _ in range(120):
             if mlx_launcher_up():
+                mlx_state["down_at"] = 0.0
                 time.sleep(3)
                 return
             if mlx_state["agent"].poll() is not None:
@@ -916,6 +925,8 @@ def ensure_mlx_agent():
             tail = open("/tmp/mlx-agent.log", "rb").read()[-500:].decode(errors="replace")
         except Exception:
             pass
+        # Flag this box's Multilogin as down so DiceDrop stops routing orders here until it recovers.
+        mlx_state["down_at"] = time.time()
         raise Stop("The Multilogin agent did not start on this box. " + " ".join(tail.split())[-400:])
 
 
@@ -6199,6 +6210,9 @@ def cart_only_job(job):
         elif error and current_job.get("in_use") and not current_job.get("place_clicked"):
             # The account's browser is open on another computer: nothing was touched, so the order goes back in line.
             progress(done=True, release=True, note="waiting · " + label + "'s browser is open on another computer")
+        elif error and "Multilogin agent did not start" in error and not current_job.get("place_clicked"):
+            # This box's Multilogin is down: nothing was placed, so send the order back to be picked up on a healthy box.
+            progress(done=True, release=True, note="this box's Multilogin is down · re-routing to another account")
         elif error:
             progress(done=True, error=error, note="stopped", screenshot=shot, place_uncertain=bool(current_job.get("place_clicked")))
         else:
@@ -6248,7 +6262,8 @@ def main():
             with state_guard:
                 doing = " | ".join(running_text.values())
             state = doing or kameleo_state()
-            reply = call("/api/worker/v1/heartbeat", {"version": VERSION, "hostname": socket.gethostname(), "state": state})
+            reply = call("/api/worker/v1/heartbeat", {"version": VERSION, "hostname": socket.gethostname(), "state": state,
+                "mlx_down": bool(mlx_state.get("down_at") and time.time() - mlx_state["down_at"] < 600)})
             job_lock.resize(reply.get("max_jobs") or 1)
             global ipapi_key_box
             if reply.get("ipapi_key"):
