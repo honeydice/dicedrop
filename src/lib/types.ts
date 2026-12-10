@@ -343,6 +343,32 @@ export interface OpsBoxes {
   contabo: { connected: boolean; last_sync_at: string | null; last_sync_error: string | null } | null;
 }
 
+export interface OpsCard {
+  id: string;
+  brand: string;
+  face_value: number;
+  code_mask: string;
+  status: 'new' | 'assigned' | 'used' | 'lost';
+  account_label: string | null;
+  remaining: number;
+  batch: string | null;
+  loaded: string;
+}
+
+export interface OpsCards {
+  cards: OpsCard[];
+  stats: {
+    new_balance: number;
+    new_count: number;
+    total_cards: number;
+    assigned_balance: number;
+    assigned_accounts: number;
+    spend: number;
+    loss: number;
+    loss_accounts: number;
+  };
+}
+
 export interface ContaboStatus {
   connected: boolean;
   api_user: string | null;

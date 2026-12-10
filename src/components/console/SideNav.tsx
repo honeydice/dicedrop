@@ -7,6 +7,7 @@ const ITEMS = [
   { href: '/dashboard', label: 'Dashboard' },
   { href: '/orders', label: 'Orders' },
   { href: '/accounts', label: 'Accounts' },
+  { href: '/funding', label: 'Funding' },
   { href: '/vps', label: 'VPS' },
   { href: '/clients', label: 'Clients' },
   { href: '/settings', label: 'Settings' },
