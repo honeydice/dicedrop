@@ -284,11 +284,13 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
 
   const patch = (id: string, p: AccountPatch) => run(() => updateAccount(id, p));
 
+  // Counts reflect only the lane + folder currently in view, not the whole fleet.
   const counts = useMemo(() => {
-    const c: Record<'all' | Cat, number> = { all: data.accounts.length, active: 0, ordering_off: 0, warmup: 0, paused: 0, issue: 0, flagged: 0 };
-    for (const a of data.accounts) c[statusCategory(a)]++;
+    const inView = data.accounts.filter((a) => (a.stage ?? 'live') === view && (a.supplier || 'amazon') === folder);
+    const c: Record<'all' | Cat, number> = { all: inView.length, active: 0, ordering_off: 0, warmup: 0, paused: 0, issue: 0, flagged: 0 };
+    for (const a of inView) c[statusCategory(a)]++;
     return c;
-  }, [data.accounts]);
+  }, [data.accounts, view, folder]);
 
   const suppliers = Array.from(new Set(['amazon', ...data.accounts.map((a) => a.supplier || 'amazon')])).sort();
   const liveCount = data.accounts.filter((a) => (a.stage ?? 'live') === 'live').length;
