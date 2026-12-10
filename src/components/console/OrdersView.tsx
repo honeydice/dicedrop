@@ -8,6 +8,7 @@ import { AccessHead, Badge, Card, CHIP, type ChipTone, ErrorNote, fieldSq, statu
 // Order statuses mapped onto the shared status palette (green/blue/amber/red/grey).
 const STATUS_TONE: Record<string, ChipTone> = {
   pending: 'pink',
+  funding: 'warn',
   ordering: 'accent',
   ordered: 'accent',
   shipped: 'violet',
@@ -21,6 +22,7 @@ import { useLive, useNow } from './useLive';
 
 const LOOK: Record<OrderStatus, { fg: string; bg: string }> = {
   pending: { fg: 'var(--st-pending-fg)', bg: 'var(--st-pending-bg)' },
+  funding: { fg: 'var(--st-ordering-fg)', bg: 'var(--st-ordering-bg)' },
   ordering: { fg: 'var(--st-ordering-fg)', bg: 'var(--st-ordering-bg)' },
   ordered: { fg: 'var(--st-ordered-fg)', bg: 'var(--st-ordered-bg)' },
   shipped: { fg: 'var(--st-shipped-fg)', bg: 'var(--st-shipped-bg)' },
@@ -35,6 +37,7 @@ type TabId = 'all' | 'pending' | 'ordering' | 'ordered' | 'shipped' | 'delivered
 /** Solid status colors for the row label: pink pending, yellow ordering, blue ordered, green delivered. */
 const PILL: Record<string, { bg: string; fg: string }> = {
   pending: { bg: '#f9a8d4', fg: '#500724' },
+  funding: { bg: '#fbbf24', fg: '#422006' },
   ordering: { bg: '#fde047', fg: '#422006' },
   ordered: { bg: '#60a5fa', fg: '#0b1f44' },
   shipped: { bg: '#c4b5fd', fg: '#2e1065' },
