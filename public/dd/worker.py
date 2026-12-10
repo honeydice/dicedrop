@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.58.0"
+VERSION = "0.59.0"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -644,6 +644,14 @@ def amazon_sign_in(page, label, secrets, start_url=None):
         if visible(page, CAPTCHA):
             return "verification", "Amazon is showing a picture puzzle. Solve it once through the box's screen viewer."
         if human_check(page):
+            # A plain "tick the box to continue" checkpoint: the worker ticks it and carries on.
+            if pass_human_checkbox(page):
+                try:
+                    report(label, robot_check=False)
+                except Exception:
+                    pass
+                pause(1.0, 2.0)
+                continue
             try:
                 report(label, robot_check=True)
             except Exception:
@@ -3288,7 +3296,12 @@ def place_order(page, label=""):
                 current_job["duplicate_confirmed"] = True
                 deadline = time.time() + 240
         if not handed_over and human_check(page):
-            # Amazon wants a person ("I am human"). The worker does not answer that: it shows the browser to the operator
+            # A plain "tick the box to continue" checkpoint: the worker ticks it and keeps going.
+            if pass_human_checkbox(page):
+                settle(page)
+                last_look = time.time() - 15
+                continue
+            # Anything else (a real CAPTCHA) still needs a person. The worker shows the browser to the operator
             # and waits. The person ticks the box (and presses Place your order again if Amazon returns to checkout).
             handed_over = True
 
@@ -5782,6 +5795,47 @@ def human_check(page):
         return "i am human" in words or "check the box to continue" in words or "enter the characters you see" in words
     except Exception:
         return False
+
+
+def pass_human_checkbox(page):
+    """Amazon's "Check the box to continue. I am human" page is sometimes just a single checkbox
+    (input#continueCheck) with a Continue button — not a character/image CAPTCHA. Tick it and continue.
+    Returns True only when we end up off the checkpoint. Never touches a real CAPTCHA (character entry
+    or picture puzzle); those are still handed to a person."""
+    try:
+        words = page_words(page, 500).lower()
+    except Exception:
+        words = ""
+    if "enter the characters" in words or "type the characters" in words or "characters you see" in words:
+        return False
+    box = first_visible(page, "input#continueCheck")
+    if box is None:
+        box = first_visible(page, "input[name='continueCheck']")
+    if box is None:
+        box = first_visible(page, "form[action*='checkpoint'] input[type='checkbox']")
+    if box is None:
+        box = first_visible(page, "#checkpoint input[type='checkbox']")
+    if box is None:
+        return False
+    try:
+        if not box.is_checked():
+            box.check(timeout=4000)
+    except Exception:
+        try:
+            box.click(timeout=4000)
+        except Exception:
+            return False
+    settle(page)
+    did = safe_click(page, ["form[action*='checkpoint'] input[type='submit']", "#checkpoint input[type='submit']",
+                            "input[type='submit'][aria-labelledby*='continue']", "button[type='submit']"])
+    if not did:
+        click_text(page, ["Continue", "Continue shopping", "Submit"])
+    settle(page)
+    try:
+        addr = (page.url or "").lower()
+    except Exception:
+        addr = ""
+    return "/checkpoint" not in addr and "/validatecaptcha" not in addr and not human_check(page)
 
 
 def needs_person(page, label, why, until, minutes=20):
