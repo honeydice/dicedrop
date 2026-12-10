@@ -84,12 +84,23 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
     setStaged(parsed);
   }
 
-  function onFile(e: ChangeEvent<HTMLInputElement>) {
+  async function onFile(e: ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
     if (!f) return;
-    const r = new FileReader();
-    r.onload = () => review(String(r.result));
-    r.readAsText(f);
+    const name = f.name.toLowerCase();
+    try {
+      if (name.endsWith('.xlsx') || name.endsWith('.xls')) {
+        // Excel / Numbers export — convert the first sheet to CSV, then reuse the CSV parser.
+        const XLSX = await import('xlsx');
+        const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
+        const sheet = wb.Sheets[wb.SheetNames[0]];
+        review(XLSX.utils.sheet_to_csv(sheet));
+      } else {
+        review(await f.text());
+      }
+    } catch {
+      setMsg({ text: 'Could not read that file. Export it as CSV or .xlsx and try again.', tone: 'warn' });
+    }
     e.target.value = '';
   }
 
@@ -143,8 +154,14 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
       </section>
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <input ref={fileRef} type="file" accept=".csv,text/csv" hidden onChange={onFile} />
-        <button className={btnAccent} onClick={() => fileRef.current?.click()}>⬆ Import CSV</button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+          hidden
+          onChange={onFile}
+        />
+        <button className={btnAccent} onClick={() => fileRef.current?.click()}>⬆ Import CSV / Excel</button>
         <button className="font-mono text-[12px] text-muted underline underline-offset-4" onClick={() => review(SAMPLE)}>
           load a sample export
         </button>
