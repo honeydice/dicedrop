@@ -8,7 +8,7 @@ import { useLive } from './useLive';
 const DS_TH = 'sticky top-0 z-[1] bg-panel p-0';
 const DS_TH_INNER =
   'block px-2.5 py-2 text-left text-[11px] font-bold text-soft bg-panel border-r border-line border-b border-edge shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]';
-const DS_TD = 'px-2.5 py-2 border-b border-line border-r border-divider text-[12px] align-middle whitespace-nowrap';
+const DS_TD = 'px-2.5 h-11 border-b border-line border-r border-divider text-[12px] align-middle whitespace-nowrap';
 
 function money2(n: number): string {
   return '$' + Number(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
