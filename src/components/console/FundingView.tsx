@@ -47,6 +47,12 @@ function parseCsv(text: string): Parsed {
 // Monochrome status chips — no color, just the theme's text.
 const PILL = 'bg-raised text-fg';
 
+// Datasheet grid — Access-style blocky table: raised sticky headers, hard gridlines.
+const DS_TH = 'sticky top-0 z-[1] bg-panel p-0';
+const DS_TH_INNER =
+  'block px-2.5 py-2 text-left text-[11px] font-bold text-soft bg-panel border-r border-line border-b border-edge shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]';
+const DS_TD = 'px-2.5 py-2 border-b border-line border-r border-divider text-[12px]';
+
 export function FundingView({ initial, initialError }: { initial: OpsCards; initialError: string }) {
   const { data, error, supabase, refresh } = useLive<OpsCards>('dd_ops_cards', undefined, initial, initialError);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -243,47 +249,50 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
           </div>
         }
       >
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse">
+        <div className="overflow-x-auto border-t border-line bg-ink shadow-[inset_0_1px_3px_rgba(0,0,0,0.35)]">
+          <table className="w-full border-separate border-spacing-0">
             <thead>
-              <tr className="border-b border-line">
-                <th className={th}>Code</th>
-                <th className={th}>Face</th>
-                <th className={th}>Status</th>
-                <th className={th}>On account</th>
-                <th className={th}>Remaining</th>
-                <th className={th}>Batch</th>
-                <th className={th}>Loaded</th>
+              <tr>
+                <th className={DS_TH}><span className={DS_TH_INNER}>Code</span></th>
+                <th className={DS_TH}><span className={DS_TH_INNER}>Face</span></th>
+                <th className={DS_TH}><span className={DS_TH_INNER}>Status</span></th>
+                <th className={DS_TH}><span className={DS_TH_INNER}>On account</span></th>
+                <th className={DS_TH}><span className={DS_TH_INNER}>Remaining</span></th>
+                <th className={DS_TH}><span className={DS_TH_INNER}>Batch</span></th>
+                <th className={DS_TH}><span className={DS_TH_INNER}>Loaded</span></th>
               </tr>
             </thead>
             <tbody>
               {rows.length === 0 ? (
                 <tr>
-                  <td className={`${td} py-10 text-center font-mono text-muted`} colSpan={7}>
+                  <td className="border-b border-line px-2.5 py-10 text-center font-mono text-muted" colSpan={7}>
                     {data.cards.length ? 'no cards match' : 'no cards yet — import a CSV to get started'}
                   </td>
                 </tr>
               ) : (
                 rows.slice(0, 300).map((c) => (
-                  <tr key={c.id} className="border-b border-divider last:border-b-0 hover:bg-raised/50">
-                    <td className={`${td} font-mono text-soft`}>
+                  <tr key={c.id} className="bg-ink even:bg-panel/40 hover:bg-raised">
+                    <td className={`${DS_TD} font-mono text-soft`}>
                       {revealed[c.id] ?? c.code_mask}
                       {revealed[c.id] ? null : (
-                        <button className="ml-2 rounded border border-edge px-1.5 text-[10px] text-muted" onClick={() => reveal(c.id)}>
+                        <button
+                          className="ml-2 border border-edge bg-raised px-1.5 text-[10px] text-muted hover:text-fg"
+                          onClick={() => reveal(c.id)}
+                        >
                           reveal
                         </button>
                       )}
                     </td>
-                    <td className={`${td} font-mono font-semibold`}>{money2(c.face_value)}</td>
-                    <td className={td}>
-                      <span className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${PILL}`}>{c.status}</span>
+                    <td className={`${DS_TD} font-mono font-semibold`}>{money2(c.face_value)}</td>
+                    <td className={DS_TD}>
+                      <span className={`inline-block px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${PILL}`}>{c.status}</span>
                     </td>
-                    <td className={`${td} font-mono text-muted`}>{c.account_label ?? '—'}</td>
-                    <td className={`${td} font-mono`}>
+                    <td className={`${DS_TD} font-mono text-muted`}>{c.account_label ?? '—'}</td>
+                    <td className={`${DS_TD} font-mono`}>
                       {money2(c.status === 'new' ? c.face_value : c.status === 'used' ? 0 : c.remaining)}
                     </td>
-                    <td className={`${td} font-mono text-[12px] text-muted`}>{c.batch ?? '—'}</td>
-                    <td className={`${td} font-mono text-[12px] text-muted`}>{c.loaded}</td>
+                    <td className={`${DS_TD} font-mono text-[12px] text-muted`}>{c.batch ?? '—'}</td>
+                    <td className={`${DS_TD} font-mono text-[12px] text-muted`}>{c.loaded}</td>
                   </tr>
                 ))
               )}
