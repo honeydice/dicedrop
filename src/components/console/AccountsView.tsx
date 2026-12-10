@@ -763,7 +763,8 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                                 if (name && name.trim()) void run(() => setAccountEngine(a.id, 'multilogin', name.trim()));
                               }}
                             >
-                              {a.engine === 'multilogin' ? 'Change Multilogin profile' : 'Switch to Multilogin'}
+                              <span>{a.engine === 'multilogin' ? 'Multilogin' : 'Kameleo'}</span>
+                              <span className="font-mono text-[11px] text-muted">change</span>
                             </button>
 
                             <div className="my-1 border-t border-divider" />
