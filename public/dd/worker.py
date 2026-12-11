@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.62.0"
+VERSION = "0.63.0"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -1352,6 +1352,8 @@ def ip_gate_open(label, secrets, reason):
     # Warm-up is just browsing, so the gate is best-effort there: a couple of quick tries and then open anyway.
     # Orders keep the strict ten-try block — they must not place on a dirty IP.
     is_warm = (reason or "").startswith("warm")
+    last_proxy_err = None
+    read_any = False
     for attempt in range(2 if is_warm else 10):
         test_proxy = dict(proxy)
         test_proxy["username"] = attempt_user
@@ -1360,10 +1362,16 @@ def ip_gate_open(label, secrets, reason):
         # under the same session, so we key on the IP, not the session token.
         try:
             cur_ip = proxy_exit_ip(test_proxy)
+            read_any = True
         except Exception as failure:
             if is_warm:
                 break
-            return False, "Couldn't read the proxy's IP. Not opened; will retry. (" + str(failure)[:100] + ")"
+            # A dead/rotated mobile session often answers a raw CONNECT with a SOCKS failure (reply 1).
+            # Instead of giving up on the first bad read, rotate to a fresh session token and try the
+            # next IP — the strict loop still caps the number of attempts.
+            last_proxy_err = str(failure)[:100]
+            attempt_user = rotate_sid(base_user)
+            continue
         cached = None
         if cur_ip:
             try:
@@ -1420,6 +1428,10 @@ def ip_gate_open(label, secrets, reason):
     if is_warm:
         # No clean IP, but warm-up only browses — open with the current proxy and keep aging the profile.
         return True, ""
+    if not read_any and last_proxy_err is not None:
+        # Every attempt failed to even read the IP — a transient proxy/session problem, not a dirty IP.
+        # Surface it as retryable rather than flagging the account for help.
+        return False, "Couldn't read the proxy's IP after 10 tries; will retry. (" + last_proxy_err + ")"
     try:
         call("/api/worker/v1/ip-gate", {"op": "result", "account": label, "result": {"tried": 10, "pass": False, "last": d}, "outcome": "help"})
     except Exception:
