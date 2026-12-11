@@ -583,6 +583,33 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                         {a === 'cancel' && confirmCancel === o.id ? 'already bought · click again to cancel' : a}
                       </button>
                     ))}
+                    {o.status === 'cancelled' ? (
+                      <button
+                        type="button"
+                        disabled={busy === o.id}
+                        title="Create a brand-new order from this one and send it. The cancelled order stays dead."
+                        onClick={async () => {
+                          setBusy(o.id);
+                          setError('');
+                          try {
+                            const { data: res, error: rpcError } = await supabase.rpc('dd_ops_reorder', { p_order: o.id });
+                            if (rpcError) setError(rpcError.message);
+                            else {
+                              const r = res as { dd_number?: string } | null;
+                              if (r?.dd_number) setError('');
+                            }
+                            await refresh();
+                          } catch {
+                            setError('That did not go through. Try again.');
+                          } finally {
+                            setBusy('');
+                          }
+                        }}
+                        className="border border-accent bg-raised px-3 py-1.5 font-mono text-[12px] text-accent hover:bg-accent hover:text-onaccent disabled:opacity-40"
+                      >
+                        resend as new order
+                      </button>
+                    ) : null}
                     {!o.return_state ? (
                       <button
                         type="button"
