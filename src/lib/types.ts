@@ -194,9 +194,9 @@ export interface OpsAccount {
   billing_zip: string | null;
   billing_phone: string | null;
   card_id: string | null;
-  /** Cap on open (placed-but-undelivered: ordered+shipped) orders. null = no limit. */
+  /** Cap on open (placed-but-not-yet-shipped: status 'ordered') orders. null = no limit. */
   max_pending_orders: number | null;
-  /** Live count of open orders (ordered + shipped) on this account. */
+  /** Live count of open orders (status 'ordered'; shipped is closed) on this account. */
   open_orders: number;
   auto_tracking: boolean;
   order_scan: boolean;

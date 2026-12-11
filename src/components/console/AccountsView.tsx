@@ -639,7 +639,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                   <span
                     className="font-mono text-[12px]"
                     style={{ color: a.max_pending_orders != null && Number(a.open_orders) >= Number(a.max_pending_orders) ? TONE.warn : 'rgb(var(--muted))' }}
-                    title="Open orders (placed, not yet delivered) vs the open-orders cap"
+                    title="Open orders (placed, not yet shipped) vs the open-orders cap"
                   >
                     {a.open_orders}{a.max_pending_orders != null ? ` / ${a.max_pending_orders}` : ''}
                   </span>
