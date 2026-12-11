@@ -238,6 +238,8 @@ export interface OpsAccount {
   snapshot_at: string | null;
   orders_today: number;
   spent_today: number;
+  /** Current gift-card balance loaded on this account (sum of its cards' remaining). */
+  gc_balance: number;
   orders_total: number;
   /** All-time amount spent (sum of buy_cost) on this account. */
   spent_total: number;

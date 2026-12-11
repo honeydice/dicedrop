@@ -566,6 +566,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                         <th className={DS_TH}><span className={DS_TH_INNER}>Box</span></th>
                         <th className={DS_TH}><span className={DS_TH_INNER}>Email</span></th>
                         <th className={DS_TH}><span className={`${DS_TH_INNER} text-right`}>Today</span></th>
+                        <th className={DS_TH}><span className={`${DS_TH_INNER} text-right`}>GC</span></th>
                         <th className={DS_TH}><span className={`${DS_TH_INNER} text-right`}>Code</span></th>
                       </tr>
                     </thead>
@@ -632,6 +633,12 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                 <td className={`${DS_TD} text-right`} style={{ color: full ? TONE.warn : undefined }}>
                   {a.orders_today} / {a.daily_order_cap}
                 </td>
+                {/* GC balance */}
+                <td className={`${DS_TD} text-right`}>
+                  <span className="font-mono text-[12px]" style={{ color: Number(a.gc_balance) > 0 ? TONE.good : 'rgb(var(--muted))' }}>
+                    ${Number(a.gc_balance).toFixed(2)}
+                  </span>
+                </td>
                 {/* Code / actions */}
                 <td className={`${DS_TD} text-right`} onClick={(e) => e.stopPropagation()}>
                   <span className="inline-flex items-center justify-end gap-1.5">
@@ -678,7 +685,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
 
               {isOpen ? (
                 <tr>
-                  <td colSpan={6} className="border-b border-line bg-raised/30 p-0">
+                  <td colSpan={7} className="border-b border-line bg-raised/30 p-0">
                 <div className="px-3 py-4 sm:px-6 sm:py-5">
                   {a.hold_reason ? (
                     <div className="mb-4 border px-3 py-2.5" style={{ borderColor: TONE.bad, background: 'rgba(255,120,120,0.08)' }}>
@@ -1046,7 +1053,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
         })}
         {rows.length === 0 ? (
           <tr>
-            <td colSpan={6} className="px-5 py-12 text-center font-mono text-[13px] text-muted">
+            <td colSpan={7} className="px-5 py-12 text-center font-mono text-[13px] text-muted">
               {data.accounts.length === 0 ? 'no accounts yet. add your first one with Add account.' : 'no accounts in this view.'}
             </td>
           </tr>
