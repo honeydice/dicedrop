@@ -123,6 +123,30 @@ export async function clientDeposit(clientId: string, amount: number, note?: str
   }
 }
 
+/** Admin: set a client's wallet balance to an exact value. */
+export async function setClientBalance(clientId: string, target: number): Promise<Result> {
+  try {
+    const ctx = await operatorDb();
+    if (!ctx) return DENIED;
+    const { error } = await ctx.db.rpc('dd_ops_client_set_balance', { p_client: clientId, p_target: target });
+    return done(error);
+  } catch {
+    return FAILED;
+  }
+}
+
+/** Admin: set a client's order credits to an exact value. */
+export async function setClientCredits(clientId: string, target: number): Promise<Result> {
+  try {
+    const ctx = await operatorDb();
+    if (!ctx) return DENIED;
+    const { error } = await ctx.db.rpc('dd_ops_client_set_credits', { p_client: clientId, p_target: target });
+    return done(error);
+  } catch {
+    return FAILED;
+  }
+}
+
 /** Grant (or, with a negative qty, remove) order credits for a client. */
 export async function grantCredits(clientId: string, qty: number, note?: string): Promise<Result> {
   try {

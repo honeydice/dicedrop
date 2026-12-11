@@ -1,9 +1,9 @@
 'use client';
 
 import { Fragment, useState } from 'react';
-import { buyCreditPackage, clientDeposit, createClientRecord, createKey, getPulseLog, getSigningSecret, grantCredits, resendPulse, revokeKey, rotateKey, sendTestPulse, setClientAutoOrder, setClientStatus, setKeyWebhook, type PulseLine, type Result } from '@/app/(console)/actions';
+import { clientDeposit, createClientRecord, createKey, getPulseLog, getSigningSecret, resendPulse, revokeKey, rotateKey, sendTestPulse, setClientAutoOrder, setClientBalance, setClientCredits, setClientStatus, setKeyWebhook, type PulseLine, type Result } from '@/app/(console)/actions';
 import { money, timeAgo } from '@/lib/format';
-import type { CreditPackage, OpsClient } from '@/lib/types';
+import type { OpsClient } from '@/lib/types';
 import { Badge, btnSq as btn, btnAccentSq as btnAccent, btnDangerSq as btnDanger, Card, CHIP, type ChipTone, Dot, ErrorNote, fieldSq as field, label, PageHead, statusChipClasses, TONE, when } from './ui';
 import { useLive, useNow } from './useLive';
 
@@ -21,7 +21,7 @@ const DS_TD = 'px-2.5 h-11 border-b border-line border-r border-divider text-[12
 
 const CLIENT_TONE: Record<string, ChipTone> = { active: 'good', paused: 'warn', archived: 'muted' };
 
-export function ClientsView({ initial, initialError, baseUrl, packages }: { initial: OpsClient[]; initialError: string; baseUrl: string; packages: CreditPackage[] }) {
+export function ClientsView({ initial, initialError, baseUrl }: { initial: OpsClient[]; initialError: string; baseUrl: string }) {
   const { data, error, setError, refresh } = useLive<OpsClient[]>('dd_ops_clients', undefined, initial, initialError, 15000);
   const now = useNow();
   const [newName, setNewName] = useState('');
@@ -37,8 +37,6 @@ export function ClientsView({ initial, initialError, baseUrl, packages }: { init
   const [pulses, setPulses] = useState<{ id: string; lines: PulseLine[] | null } | null>(null);
   const [depFor, setDepFor] = useState('');
   const [depAmt, setDepAmt] = useState('');
-  const [crFor, setCrFor] = useState('');
-  const [crAmt, setCrAmt] = useState('');
 
   const loadPulses = async (clientId: string) => {
     const lines = await getPulseLog(clientId);
@@ -248,45 +246,46 @@ const { order } = await res.json();   // order.id, order.status
                                 </form>
                               ) : null}
 
-                              {/* Order credits — one consumed per order, zero blocks new orders */}
+                              {/* Admin override — set balance or credits to any value (operators only) */}
                               <div className="mb-4 border border-edge bg-ink">
                                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-divider bg-panel/40 px-4 py-2">
-                                  <span className="font-mono text-[11px] font-bold uppercase tracking-wide text-soft">Order credits</span>
+                                  <span className="font-mono text-[11px] font-bold uppercase tracking-wide text-soft">Adjust &middot; admin only</span>
                                   <span className="font-mono text-[12px]" style={{ color: crColor }}>
-                                    {Number(c.credits).toLocaleString()} on hand{c.credits_in_flight > 0 ? ` · ${c.credits_in_flight} in flight · ${avail.toLocaleString()} free` : ''}
+                                    {Number(c.credits).toLocaleString()} credits{c.credits_in_flight > 0 ? ` · ${c.credits_in_flight} in flight · ${avail.toLocaleString()} free` : ''}
                                     {avail <= 0 ? ' · orders blocked' : ''}
                                   </span>
                                 </div>
-                                <div className="flex flex-wrap items-end gap-2 px-4 py-3">
+                                <div className="flex flex-wrap items-end gap-5 px-4 py-3">
                                   <form
                                     className="flex items-end gap-2"
                                     onSubmit={async (e) => {
                                       e.preventDefault();
-                                      const q = Math.trunc(Number(crAmt));
-                                      if (!q) return;
-                                      const result = await run(() => grantCredits(c.id, q, 'Manual grant'));
-                                      if (result?.ok) { setCrFor(''); setCrAmt(''); }
+                                      const v = Number(new FormData(e.currentTarget).get('bal'));
+                                      if (!Number.isFinite(v)) return;
+                                      void run(() => setClientBalance(c.id, Math.round(v * 100) / 100));
                                     }}
                                   >
-                                    <div style={{ width: '8rem' }}>
-                                      <label htmlFor={`cr-${c.id}`} className={label}>Add credits (manual)</label>
-                                      <input id={`cr-${c.id}`} type="number" step="1" value={crFor === c.id ? crAmt : ''} onChange={(e) => { setCrFor(c.id); setCrAmt(e.target.value); }} placeholder="100" className={field} />
+                                    <div style={{ width: '9rem' }}>
+                                      <label htmlFor={`bal-${c.id}`} className={label}>Balance ($)</label>
+                                      <input id={`bal-${c.id}`} name="bal" type="number" step="0.01" defaultValue={bal} key={`bal-${c.id}-${bal}`} className={field} />
                                     </div>
-                                    <button type="submit" disabled={busy || !(crFor === c.id && Math.trunc(Number(crAmt)) !== 0)} className={btnAccent}>Grant</button>
+                                    <button type="submit" disabled={busy} className={btnAccent}>Set</button>
                                   </form>
-                                  {packages.length ? <span className="mx-1 self-center font-mono text-[11px] text-muted">or sell a package</span> : null}
-                                  {packages.map((p) => (
-                                    <button
-                                      key={p.code}
-                                      type="button"
-                                      disabled={busy}
-                                      className={btn}
-                                      title={`Add ${p.credits.toLocaleString()} credits · $${Number(p.price).toFixed(2)}`}
-                                      onClick={() => void run(() => buyCreditPackage(c.id, p.code))}
-                                    >
-                                      {p.credits.toLocaleString()} · ${Number(p.price).toFixed(Number(p.price) % 1 ? 2 : 0)}
-                                    </button>
-                                  ))}
+                                  <form
+                                    className="flex items-end gap-2"
+                                    onSubmit={async (e) => {
+                                      e.preventDefault();
+                                      const v = Math.trunc(Number(new FormData(e.currentTarget).get('cr')));
+                                      if (!Number.isFinite(v)) return;
+                                      void run(() => setClientCredits(c.id, v));
+                                    }}
+                                  >
+                                    <div style={{ width: '9rem' }}>
+                                      <label htmlFor={`cr-${c.id}`} className={label}>Credits</label>
+                                      <input id={`cr-${c.id}`} name="cr" type="number" step="1" defaultValue={c.credits} key={`cr-${c.id}-${c.credits}`} className={field} />
+                                    </div>
+                                    <button type="submit" disabled={busy} className={btnAccent}>Set</button>
+                                  </form>
                                 </div>
                               </div>
 
