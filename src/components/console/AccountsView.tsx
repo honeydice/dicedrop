@@ -566,6 +566,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                         <th className={DS_TH}><span className={DS_TH_INNER}>Box</span></th>
                         <th className={DS_TH}><span className={DS_TH_INNER}>Email</span></th>
                         <th className={DS_TH}><span className={`${DS_TH_INNER} text-right`}>Today</span></th>
+                        <th className={DS_TH}><span className={`${DS_TH_INNER} text-right`}>Open</span></th>
                         <th className={DS_TH}><span className={`${DS_TH_INNER} text-right`}>GC</span></th>
                         <th className={DS_TH}><span className={`${DS_TH_INNER} text-right`}>Code</span></th>
                       </tr>
@@ -633,6 +634,16 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                 <td className={`${DS_TD} text-right`} style={{ color: full ? TONE.warn : undefined }}>
                   {a.orders_today} / {a.daily_order_cap}
                 </td>
+                {/* Open (pending) orders vs cap */}
+                <td className={`${DS_TD} text-right`}>
+                  <span
+                    className="font-mono text-[12px]"
+                    style={{ color: a.max_pending_orders != null && Number(a.open_orders) >= Number(a.max_pending_orders) ? TONE.warn : 'rgb(var(--muted))' }}
+                    title="Open orders (placed, not yet delivered) vs the open-orders cap"
+                  >
+                    {a.open_orders}{a.max_pending_orders != null ? ` / ${a.max_pending_orders}` : ''}
+                  </span>
+                </td>
                 {/* GC balance */}
                 <td className={`${DS_TD} text-right`}>
                   <span className="font-mono text-[12px]" style={{ color: Number(a.gc_balance) > 0 ? TONE.good : 'rgb(var(--muted))' }}>
@@ -685,7 +696,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
 
               {isOpen ? (
                 <tr>
-                  <td colSpan={7} className="border-b border-line bg-raised/30 p-0">
+                  <td colSpan={8} className="border-b border-line bg-raised/30 p-0">
                 <div className="px-3 py-4 sm:px-6 sm:py-5">
                   {a.hold_reason ? (
                     <div className="mb-4 border px-3 py-2.5" style={{ borderColor: TONE.bad, background: 'rgba(255,120,120,0.08)' }}>
@@ -981,6 +992,30 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                           +
                         </button>
                       </div>
+                      <div className="mt-3 flex items-center gap-2">
+                        <span className="mr-auto font-mono text-xs text-muted">
+                          max open orders <span className="text-soft">· {a.open_orders} open now</span>
+                        </span>
+                        <button
+                          type="button"
+                          aria-label="Lower the open-orders limit by one"
+                          disabled={busy || a.max_pending_orders == null}
+                          className="inline-flex h-9 w-9 items-center justify-center border border-edge bg-raised font-mono text-[16px] text-fg disabled:opacity-40"
+                          onClick={() => void patch(a.id, { max_pending_orders: Number(a.max_pending_orders) <= 1 ? null : Number(a.max_pending_orders) - 1 })}
+                        >
+                          −
+                        </button>
+                        <span className="w-8 text-center font-mono text-[15px] text-fg" title={a.max_pending_orders == null ? 'No limit' : undefined}>{a.max_pending_orders ?? '∞'}</span>
+                        <button
+                          type="button"
+                          aria-label="Raise the open-orders limit by one"
+                          disabled={busy}
+                          className="inline-flex h-9 w-9 items-center justify-center border border-edge bg-raised font-mono text-[16px] text-fg disabled:opacity-40"
+                          onClick={() => void patch(a.id, { max_pending_orders: a.max_pending_orders == null ? 1 : Number(a.max_pending_orders) + 1 })}
+                        >
+                          +
+                        </button>
+                      </div>
                     </Panel>
                   </div>
 
@@ -1053,7 +1088,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
         })}
         {rows.length === 0 ? (
           <tr>
-            <td colSpan={7} className="px-5 py-12 text-center font-mono text-[13px] text-muted">
+            <td colSpan={8} className="px-5 py-12 text-center font-mono text-[13px] text-muted">
               {data.accounts.length === 0 ? 'no accounts yet. add your first one with Add account.' : 'no accounts in this view.'}
             </td>
           </tr>

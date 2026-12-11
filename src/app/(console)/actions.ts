@@ -309,6 +309,8 @@ export interface AccountPatch {
   status?: 'warming' | 'active' | 'paused' | 'locked';
   box_id?: string | null;
   daily_order_cap?: number;
+  /** Cap on open (ordered+shipped) orders; null clears it (no limit). */
+  max_pending_orders?: number | null;
   non_prime?: boolean;
 }
 
@@ -323,6 +325,14 @@ export async function updateAccount(id: string, patch: AccountPatch): Promise<Re
       const cap = Math.floor(Number(patch.daily_order_cap));
       if (!Number.isFinite(cap) || cap < 1) return { ok: false, error: 'Daily order cap must be 1 or more.' };
       clean.daily_order_cap = cap;
+    }
+    if (patch.max_pending_orders !== undefined) {
+      if (patch.max_pending_orders === null) clean.max_pending_orders = null;
+      else {
+        const open = Math.floor(Number(patch.max_pending_orders));
+        if (!Number.isFinite(open) || open < 1) return { ok: false, error: 'Open-orders cap must be 1 or more, or cleared for no limit.' };
+        clean.max_pending_orders = open;
+      }
     }
     if (patch.non_prime !== undefined) clean.non_prime = patch.non_prime;
     if (Object.keys(clean).length === 0) return { ok: true, error: '' };
