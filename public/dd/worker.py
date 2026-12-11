@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.61.0"
+VERSION = "0.62.0"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -5835,13 +5835,30 @@ def pass_human_checkbox(page):
         try:
             box.click(timeout=4000)
         except Exception:
-            return False
+            pass
     settle(page)
-    did = safe_click(page, ["form[action*='checkpoint'] input[type='submit']", "#checkpoint input[type='submit']",
-                            "input[type='submit'][aria-labelledby*='continue']", "button[type='submit']"])
-    if not did:
-        click_text(page, ["Continue", "Continue shopping", "Submit"])
-    settle(page)
+    # Most reliable: tick the box and submit its own form directly. This checkpoint's continue button often
+    # has no label (so finding it is unreliable), but submitting the checkbox's form always works.
+    submitted = False
+    try:
+        submitted = bool(page.evaluate(
+            "() => { const c = document.querySelector("
+            "'input#continueCheck, input[name=\"continueCheck\"], "
+            "form[action*=\"checkpoint\"] input[type=\"checkbox\"], #checkpoint input[type=\"checkbox\"]');"
+            " if (!c) return false; c.checked = true;"
+            " c.dispatchEvent(new Event('change', {bubbles:true}));"
+            " const f = c.form || c.closest('form'); if (!f) return false;"
+            " if (f.requestSubmit) f.requestSubmit(); else f.submit(); return true; }"))
+    except Exception:
+        submitted = False
+    if submitted:
+        settle(page)
+    else:
+        # Fallback: a labeled submit / continue button.
+        if not safe_click(page, ["form[action*='checkpoint'] input[type='submit']", "#checkpoint input[type='submit']",
+                                 "input[type='submit'][aria-labelledby*='continue']", "button[type='submit']"]):
+            click_text(page, ["Continue", "Continue shopping", "Submit"])
+        settle(page)
     try:
         addr = (page.url or "").lower()
     except Exception:
