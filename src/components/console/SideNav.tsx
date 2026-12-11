@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useLive } from './useLive';
 
 const ITEMS = [
   { href: '/dashboard', label: 'Dashboard' },
@@ -15,10 +16,13 @@ const ITEMS = [
 
 export function SideNav() {
   const path = usePathname();
+  // Live count of orders that need attention — drives the red badge on the Orders item.
+  const { data: attention } = useLive<number>('dd_ops_attention_count', undefined, 0, '', 30000);
   return (
     <nav aria-label="Console" className="-mx-3 flex flex-row gap-1 overflow-x-auto px-3 [scrollbar-width:none] md:mx-0 md:flex-col md:overflow-visible md:px-0 [&::-webkit-scrollbar]:hidden">
       {ITEMS.map((item) => {
         const active = path === item.href || path.startsWith(item.href + '/');
+        const attn = item.href === '/orders' ? Number(attention) || 0 : 0;
         return (
           <Link
             key={item.href}
@@ -30,6 +34,16 @@ export function SideNav() {
           >
             <span aria-hidden="true" className={`mr-2 inline-block h-1.5 w-1.5 rounded-full md:mr-2.5 ${active ? 'bg-accent' : 'hidden bg-transparent md:inline-block'}`} />
             {item.label.toLowerCase()}
+            {attn > 0 ? (
+              <span
+                className="ml-2 inline-flex min-w-[18px] items-center justify-center rounded-full px-1.5 text-[11px] font-bold leading-[18px] text-white"
+                style={{ background: '#dc2626' }}
+                title={`${attn} order${attn === 1 ? '' : 's'} need attention`}
+                aria-label={`${attn} orders need attention`}
+              >
+                {attn}
+              </span>
+            ) : null}
           </Link>
         );
       })}

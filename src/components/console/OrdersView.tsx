@@ -370,15 +370,6 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                     {o.quantity > 1 ? ` ×${o.quantity}` : ''}
                     {o.stuck ? <span className="ml-2 text-warn">· stuck</span> : null}
                     {o.cancel_requested ? <span className="ml-2 text-warn">· cancel req</span> : null}
-                    {o.needs_attention ? (
-                      <span
-                        className="ml-2 inline-block rounded px-1.5 py-px align-middle text-[10px] font-bold uppercase tracking-wide"
-                        style={{ background: 'rgba(239,68,68,0.14)', color: '#f87171' }}
-                        title={o.attention_reason ?? undefined}
-                      >
-                        needs attention
-                      </span>
-                    ) : null}
                   </div>
                 </td>
                 <td className={`${DS_TD} font-mono text-muted`}>{o.account_label ?? '—'}</td>
@@ -389,11 +380,13 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                         ? 'warn'
                         : o.return_state === 'completed'
                           ? 'good'
-                          : STATUS_TONE[o.status] ?? 'muted',
+                          : o.needs_attention
+                            ? 'bad'
+                            : STATUS_TONE[o.status] ?? 'muted',
                     )}`}
-                    title={[o.return_state === 'in_progress' ? 'Return in progress — DiceDrop is watching Amazon' : o.return_state === 'completed' ? 'Return received / refunded' : note].filter(Boolean).join('')}
+                    title={[o.needs_attention && !needsHelp(o) ? o.attention_reason ?? 'Needs attention' : o.return_state === 'in_progress' ? 'Return in progress — DiceDrop is watching Amazon' : o.return_state === 'completed' ? 'Return received / refunded' : note].filter(Boolean).join('')}
                   >
-                    {needsHelp(o) ? 'help' : o.return_state === 'in_progress' ? 'return' : o.return_state === 'completed' ? 'returned' : o.status}
+                    {needsHelp(o) ? 'help' : o.return_state === 'in_progress' ? 'return' : o.return_state === 'completed' ? 'returned' : o.needs_attention ? 'needs attention' : o.status}
                   </span>
                 </td>
                 <td className={`${DS_TD} font-mono text-[11px] text-muted`}>{o.amazon_order_id ?? '—'}</td>
