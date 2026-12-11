@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.60.0"
+VERSION = "0.61.0"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -6069,13 +6069,26 @@ def cart_only_job(job):
             progress(note="opening checkout")
             page.goto(CART_PAGE, wait_until="domcontentloaded", timeout=90000)
             settle(page)
+            # A plain "Check the box to continue" checkpoint can sit over the cart; tick it and go on.
+            if human_check(page) and pass_human_checkbox(page):
+                settle(page)
             if not safe_click(page, ["input[name='proceedToRetailCheckout']", "#sc-buy-box-ptc-button input"]):
-                raise Stop("The cart is empty or the checkout button is missing." + describe(page))
+                # The checkout button may be missing because that checkpoint is covering the cart: pass it and retry once.
+                if human_check(page) and pass_human_checkbox(page):
+                    settle(page)
+                    page.goto(CART_PAGE, wait_until="domcontentloaded", timeout=90000)
+                    settle(page)
+                if not safe_click(page, ["input[name='proceedToRetailCheckout']", "#sc-buy-box-ptc-button input"]):
+                    raise Stop("The cart is empty or the checkout button is missing." + describe(page))
             settle(page)
             pass_sign_in_wall(page, label, secrets)
             settle(page)
             # Amazon sometimes puts a page in between the cart and checkout. Step through up to five of them.
             for _ in range(5):
+                # A "check the box to continue" checkpoint can appear between the cart and checkout: tick it and go on.
+                if human_check(page) and pass_human_checkbox(page):
+                    settle(page)
+                    continue
                 # The Prime upsell lives at /checkout/p/.../pip, which otherwise looks like the checkout
                 # URL — decline it first so it isn't mistaken for the real checkout page below.
                 if decline_prime(page):
