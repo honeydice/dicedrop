@@ -112,9 +112,9 @@ const { order } = await res.json();   // order.id, order.status
           <label htmlFor="client-name" className={label}>
             New client
           </label>
-          <input id="client-name" value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={80} placeholder="DiceOps" className="h-11 w-full rounded-[10px] border border-edge bg-raised px-3.5 text-sm text-fg" />
+          <input id="client-name" value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={80} placeholder="DiceOps" className="h-9 w-full border border-edge bg-ink px-2.5 text-[13px] text-fg" />
         </div>
-        <button type="submit" disabled={busy || !newName.trim()} className="h-11 rounded-[10px] bg-accent px-5 text-sm font-semibold text-onaccent disabled:opacity-40">
+        <button type="submit" disabled={busy || !newName.trim()} className={btnAccent}>
           Add client
         </button>
       </form>
