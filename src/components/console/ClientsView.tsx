@@ -1,9 +1,9 @@
 'use client';
 
 import { Fragment, useState } from 'react';
-import { clientDeposit, createClientRecord, createKey, getPulseLog, getSigningSecret, resendPulse, revokeKey, rotateKey, sendTestPulse, setClientAutoOrder, setClientStatus, setKeyWebhook, type PulseLine, type Result } from '@/app/(console)/actions';
+import { buyCreditPackage, clientDeposit, createClientRecord, createKey, getPulseLog, getSigningSecret, grantCredits, resendPulse, revokeKey, rotateKey, sendTestPulse, setClientAutoOrder, setClientStatus, setKeyWebhook, type PulseLine, type Result } from '@/app/(console)/actions';
 import { money, timeAgo } from '@/lib/format';
-import type { OpsClient } from '@/lib/types';
+import type { CreditPackage, OpsClient } from '@/lib/types';
 import { Badge, btnSq as btn, btnAccentSq as btnAccent, btnDangerSq as btnDanger, Card, CHIP, type ChipTone, Dot, ErrorNote, fieldSq as field, label, PageHead, statusChipClasses, TONE, when } from './ui';
 import { useLive, useNow } from './useLive';
 
@@ -21,7 +21,7 @@ const DS_TD = 'px-2.5 h-11 border-b border-line border-r border-divider text-[12
 
 const CLIENT_TONE: Record<string, ChipTone> = { active: 'good', paused: 'warn', archived: 'muted' };
 
-export function ClientsView({ initial, initialError, baseUrl }: { initial: OpsClient[]; initialError: string; baseUrl: string }) {
+export function ClientsView({ initial, initialError, baseUrl, packages }: { initial: OpsClient[]; initialError: string; baseUrl: string; packages: CreditPackage[] }) {
   const { data, error, setError, refresh } = useLive<OpsClient[]>('dd_ops_clients', undefined, initial, initialError, 15000);
   const now = useNow();
   const [newName, setNewName] = useState('');
@@ -37,6 +37,8 @@ export function ClientsView({ initial, initialError, baseUrl }: { initial: OpsCl
   const [pulses, setPulses] = useState<{ id: string; lines: PulseLine[] | null } | null>(null);
   const [depFor, setDepFor] = useState('');
   const [depAmt, setDepAmt] = useState('');
+  const [crFor, setCrFor] = useState('');
+  const [crAmt, setCrAmt] = useState('');
 
   const loadPulses = async (clientId: string) => {
     const lines = await getPulseLog(clientId);
@@ -127,6 +129,7 @@ const { order } = await res.json();   // order.id, order.status
                 <th className={DS_TH}><span className={DS_TH_INNER}>Client</span></th>
                 <th className={DS_TH}><span className={DS_TH_INNER}>Status</span></th>
                 <th className={DS_TH}><span className={`${DS_TH_INNER} text-right`}>Balance</span></th>
+                <th className={DS_TH}><span className={`${DS_TH_INNER} text-right`}>Credits</span></th>
                 <th className={DS_TH}><span className={`${DS_TH_INNER} text-right`}>Pending</span></th>
                 <th className={DS_TH}><span className={`${DS_TH_INNER} text-right`}>Issues</span></th>
                 <th className={DS_TH}><span className={`${DS_TH_INNER} text-right`}>Today</span></th>
@@ -137,7 +140,7 @@ const { order } = await res.json();   // order.id, order.status
             <tbody>
               {data.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="border-b border-line px-5 py-12 text-center font-mono text-[13px] text-muted">
+                  <td colSpan={9} className="border-b border-line px-5 py-12 text-center font-mono text-[13px] text-muted">
                     no clients yet. add one above, then open it to create its API key.
                   </td>
                 </tr>
@@ -146,6 +149,8 @@ const { order } = await res.json();   // order.id, order.status
                   const isOpen = open.has(c.id);
                   const activeKeys = c.keys.filter((k) => !k.revoked_at).length;
                   const bal = Number(c.current_balance);
+                  const avail = Number(c.credits) - Number(c.credits_in_flight);
+                  const crColor = avail <= 0 ? TONE.bad : avail < 25 ? TONE.warn : TONE.good;
                   return (
                     <Fragment key={c.id}>
                       <tr className="cursor-pointer bg-ink even:bg-panel/40 hover:bg-raised" onClick={() => toggle(c.id)}>
@@ -173,6 +178,10 @@ const { order } = await res.json();   // order.id, order.status
                         <td className={`${DS_TD} text-right font-mono text-[12px] font-bold`} style={{ color: bal < 0 ? TONE.bad : bal > 0 ? TONE.good : 'rgb(var(--muted))' }}>
                           {money(bal)}
                         </td>
+                        {/* Credits */}
+                        <td className={`${DS_TD} text-right font-mono text-[12px] font-bold`} style={{ color: crColor }} title={c.credits_in_flight > 0 ? `${c.credits} on hand · ${c.credits_in_flight} in flight` : undefined}>
+                          {Number(c.credits).toLocaleString()}
+                        </td>
                         {/* Pending */}
                         <td className={`${DS_TD} text-right font-mono text-[12px] text-fg`}>{c.pending}</td>
                         {/* Issues */}
@@ -187,7 +196,7 @@ const { order } = await res.json();   // order.id, order.status
 
                       {isOpen ? (
                         <tr>
-                          <td colSpan={8} className="border-b border-line bg-raised/30 p-0">
+                          <td colSpan={9} className="border-b border-line bg-raised/30 p-0">
                             <div className="px-3 py-4 sm:px-6 sm:py-5" onClick={(e) => e.stopPropagation()}>
                               {/* Client controls */}
                               <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -238,6 +247,48 @@ const { order } = await res.json();   // order.id, order.status
                                   <button type="submit" disabled={busy || !(Number(depAmt) > 0)} className={btnAccent}>Add deposit</button>
                                 </form>
                               ) : null}
+
+                              {/* Order credits — one consumed per order, zero blocks new orders */}
+                              <div className="mb-4 border border-edge bg-ink">
+                                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-divider bg-panel/40 px-4 py-2">
+                                  <span className="font-mono text-[11px] font-bold uppercase tracking-wide text-soft">Order credits</span>
+                                  <span className="font-mono text-[12px]" style={{ color: crColor }}>
+                                    {Number(c.credits).toLocaleString()} on hand{c.credits_in_flight > 0 ? ` · ${c.credits_in_flight} in flight · ${avail.toLocaleString()} free` : ''}
+                                    {avail <= 0 ? ' · orders blocked' : ''}
+                                  </span>
+                                </div>
+                                <div className="flex flex-wrap items-end gap-2 px-4 py-3">
+                                  <form
+                                    className="flex items-end gap-2"
+                                    onSubmit={async (e) => {
+                                      e.preventDefault();
+                                      const q = Math.trunc(Number(crAmt));
+                                      if (!q) return;
+                                      const result = await run(() => grantCredits(c.id, q, 'Manual grant'));
+                                      if (result?.ok) { setCrFor(''); setCrAmt(''); }
+                                    }}
+                                  >
+                                    <div style={{ width: '8rem' }}>
+                                      <label htmlFor={`cr-${c.id}`} className={label}>Add credits (manual)</label>
+                                      <input id={`cr-${c.id}`} type="number" step="1" value={crFor === c.id ? crAmt : ''} onChange={(e) => { setCrFor(c.id); setCrAmt(e.target.value); }} placeholder="100" className={field} />
+                                    </div>
+                                    <button type="submit" disabled={busy || !(crFor === c.id && Math.trunc(Number(crAmt)) !== 0)} className={btnAccent}>Grant</button>
+                                  </form>
+                                  {packages.length ? <span className="mx-1 self-center font-mono text-[11px] text-muted">or sell a package</span> : null}
+                                  {packages.map((p) => (
+                                    <button
+                                      key={p.code}
+                                      type="button"
+                                      disabled={busy}
+                                      className={btn}
+                                      title={`Add ${p.credits.toLocaleString()} credits · $${Number(p.price).toFixed(2)}`}
+                                      onClick={() => void run(() => buyCreditPackage(c.id, p.code))}
+                                    >
+                                      {p.credits.toLocaleString()} · ${Number(p.price).toFixed(Number(p.price) % 1 ? 2 : 0)}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
 
                               {/* API keys — kept apart from the client row */}
                               <div className="border border-edge bg-ink">

@@ -147,7 +147,17 @@ export interface OpsClient {
   current_balance: number;
   deposits_total: number;
   charged_total: number;
+  /** Order credits: one consumed per order, refunded on cancel. Zero blocks new orders. */
+  credits: number;
+  /** In-flight orders (funding/ordering) that will each consume a credit on success. */
+  credits_in_flight: number;
   keys: OpsKey[];
+}
+
+export interface CreditPackage {
+  code: string;
+  credits: number;
+  price: number;
 }
 
 export type AccountStatus = 'warming' | 'active' | 'paused' | 'locked';

@@ -123,6 +123,30 @@ export async function clientDeposit(clientId: string, amount: number, note?: str
   }
 }
 
+/** Grant (or, with a negative qty, remove) order credits for a client. */
+export async function grantCredits(clientId: string, qty: number, note?: string): Promise<Result> {
+  try {
+    const ctx = await operatorDb();
+    if (!ctx) return DENIED;
+    const { error } = await ctx.db.rpc('dd_ops_client_grant_credits', { p_client: clientId, p_qty: qty, p_note: note ?? null });
+    return done(error);
+  } catch {
+    return FAILED;
+  }
+}
+
+/** Sell a credit package to a client — adds its credits and records the price. */
+export async function buyCreditPackage(clientId: string, code: string): Promise<Result> {
+  try {
+    const ctx = await operatorDb();
+    if (!ctx) return DENIED;
+    const { error } = await ctx.db.rpc('dd_ops_client_buy_package', { p_client: clientId, p_code: code });
+    return done(error);
+  } catch {
+    return FAILED;
+  }
+}
+
 export async function revokeKey(id: string): Promise<Result> {
   try {
     const ctx = await operatorDb();
