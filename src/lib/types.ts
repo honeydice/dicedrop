@@ -30,6 +30,8 @@ export interface OpsOrder {
   ship_city: string | null;
   ship_postal: string | null;
   snapshot_at: string | null;
+  needs_attention: boolean;
+  attention_reason: string | null;
   status: OrderStatus;
   cancel_requested: boolean;
   source: string;

@@ -62,13 +62,35 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
   const [revealed, setRevealed] = useState<Record<string, string>>({});
   const [filt, setFilt] = useState<'all' | OpsCard['status']>('all');
   const [den, setDen] = useState<'all' | number>('all');
+  // Click-to-sort on a column: none → ascending (least) → descending (most) → none.
+  const [sortCol, setSortCol] = useState<'face' | 'remaining' | null>(null);
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
 
   const s = data.stats;
 
+  // Default order when no column sort is active: New first, then Assigned, then used/empty, then lost.
+  const STATUS_RANK: Record<OpsCard['status'], number> = { new: 0, assigned: 1, used: 2, lost: 3 };
+  const remainingVal = (c: OpsCard) => (c.status === 'new' ? c.face_value : c.status === 'used' ? 0 : c.remaining);
+
   const rows = useMemo(() => {
-    return data.cards.filter((c) => (filt === 'all' || c.status === filt) && (den === 'all' || c.face_value === den));
-  }, [data.cards, filt, den]);
-  const { shown, pager } = usePaged(rows, `${filt}:${den}`, 50);
+    const filtered = data.cards.filter((c) => (filt === 'all' || c.status === filt) && (den === 'all' || c.face_value === den));
+    if (sortCol) {
+      const val = (c: OpsCard) => (sortCol === 'face' ? c.face_value : remainingVal(c));
+      return [...filtered].sort((a, b) => (sortDir === 'asc' ? val(a) - val(b) : val(b) - val(a)));
+    }
+    // Stable sort by status rank keeps the incoming newest-first order inside each group.
+    return [...filtered].sort((a, b) => STATUS_RANK[a.status] - STATUS_RANK[b.status]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data.cards, filt, den, sortCol, sortDir]);
+  const { shown, pager } = usePaged(rows, `${filt}:${den}:${sortCol}:${sortDir}`, 50);
+
+  // Header click cycles the sort state for a column: off → asc → desc → off.
+  function toggleSort(col: 'face' | 'remaining') {
+    if (sortCol !== col) { setSortCol(col); setSortDir('asc'); }
+    else if (sortDir === 'asc') setSortDir('desc');
+    else { setSortCol(null); setSortDir('asc'); }
+  }
+  const caret = (col: 'face' | 'remaining') => (sortCol !== col ? '↕' : sortDir === 'asc' ? '↑' : '↓');
 
   function review(text: string) {
     const parsed = parseCsv(text);
@@ -258,10 +280,20 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
             <thead>
               <tr>
                 <th className={DS_TH}><span className={DS_TH_INNER}>Code</span></th>
-                <th className={DS_TH}><span className={DS_TH_INNER}>Face</span></th>
+                <th className={DS_TH}>
+                  <button type="button" onClick={() => toggleSort('face')}
+                    className={`${DS_TH_INNER} flex w-full items-center gap-1 hover:text-fg ${sortCol === 'face' ? 'text-accent' : ''}`}>
+                    Face <span className="text-[10px] opacity-70">{caret('face')}</span>
+                  </button>
+                </th>
                 <th className={DS_TH}><span className={DS_TH_INNER}>Status</span></th>
                 <th className={DS_TH}><span className={DS_TH_INNER}>On account</span></th>
-                <th className={DS_TH}><span className={DS_TH_INNER}>Remaining</span></th>
+                <th className={DS_TH}>
+                  <button type="button" onClick={() => toggleSort('remaining')}
+                    className={`${DS_TH_INNER} flex w-full items-center gap-1 hover:text-fg ${sortCol === 'remaining' ? 'text-accent' : ''}`}>
+                    Remaining <span className="text-[10px] opacity-70">{caret('remaining')}</span>
+                  </button>
+                </th>
                 <th className={DS_TH}><span className={DS_TH_INNER}>Batch</span></th>
                 <th className={DS_TH}><span className={DS_TH_INNER}>Loaded</span></th>
               </tr>
@@ -308,7 +340,7 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
             <span>
               {rows.length} card{rows.length === 1 ? '' : 's'}
             </span>
-            <span>newest first</span>
+            <span>{sortCol ? `${sortCol === 'face' ? 'face' : 'remaining'} ${sortDir === 'asc' ? 'low → high' : 'high → low'}` : 'new → assigned → empty'}</span>
           </div>
         )}
       </Card>

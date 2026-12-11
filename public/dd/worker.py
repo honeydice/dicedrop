@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.63.0"
+VERSION = "0.64.0"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -133,6 +133,15 @@ def register_job_closer(closer):
             info["closer"] = closer
 
 
+def register_job_shotter(shotter):
+    """A running order job registers how to snap its current page, so the watchdog can grab one picture of a
+    wedged checkout before it force-closes the browser. Best-effort: if the page is already dead, it is skipped."""
+    with state_guard:
+        info = running_jobs.get(threading.get_ident())
+        if info is not None:
+            info["shotter"] = shotter
+
+
 def watchdog():
     """Frees a slot held by a hung job. A browser or network wait that never returns leaves a job thread stuck
     holding its slot (and its account) forever — enough of those and a box jams. When a job has run past
@@ -152,6 +161,14 @@ def watchdog():
                 mins = int((now - info.get("started", now)) / 60)
                 log("watchdog: job on " + str(info.get("label")) + " has run " + str(mins)
                     + " min with no finish — forcing its browser shut to free the slot")
+                # Snap one picture of the wedged page BEFORE killing the browser, so the stuck order
+                # carries a screenshot to look at. Best-effort — a truly dead page just yields nothing.
+                shotter = info.get("shotter")
+                if shotter:
+                    try:
+                        shotter()
+                    except Exception as failure:
+                        log("watchdog: could not snap the stuck page for " + str(info.get("label")) + ": " + str(failure)[:160])
                 closer = info.get("closer")
                 if closer:
                     try:
@@ -622,18 +639,46 @@ def page_words(page, limit=220):
         return ""
 
 
+NET_RETRY = ("ERR_FAILED", "ERR_TIMED_OUT", "ERR_CONNECTION", "ERR_NETWORK", "ERR_ABORTED",
+             "ERR_EMPTY_RESPONSE", "ERR_NAME_NOT_RESOLVED", "ERR_ADDRESS_UNREACHABLE",
+             "ERR_PROXY_CONNECTION_FAILED", "ERR_TUNNEL_CONNECTION_FAILED", "ERR_SOCKS_CONNECTION_FAILED",
+             "ERR_HTTP2_PROTOCOL_ERROR", "ERR_CONNECTION_RESET", "ERR_CONNECTION_CLOSED")
+
+
+def nav(page, url, wait_until="domcontentloaded", timeout=90000, tries=3):
+    """Load a URL, reloading a few times on a transient network/proxy error (the page just didn't load —
+    net::ERR_FAILED and friends). Amazon over a mobile proxy drops connections; a reload almost always
+    succeeds on the next try. A non-network error (or the last try) is raised as normal."""
+    last = None
+    for attempt in range(tries):
+        try:
+            page.goto(url, wait_until=wait_until, timeout=timeout)
+            return
+        except Exception as failure:
+            last = failure
+            msg = str(failure)
+            if attempt < tries - 1 and any(code in msg for code in NET_RETRY):
+                hit = next((c for c in NET_RETRY if c in msg), "net")
+                log("nav: " + str(url)[:60] + " failed (" + hit + "); reloading, try " + str(attempt + 2) + " of " + str(tries))
+                pause(2.0, 4.0)
+                continue
+            raise
+    if last:
+        raise last
+
+
 def amazon_sign_in(page, label, secrets, start_url=None):
     """Walks Amazon's sign-in screens one at a time. Returns (state, error text).
     start_url (used by order checks) opens that page first instead of the amazon.com home and account
     pages: if the account is still signed in the page just loads and the check skips two page loads. If the
     session has lapsed Amazon sends it to the sign-in screen and the walk below takes over exactly as normal."""
     if start_url:
-        page.goto(start_url, wait_until="domcontentloaded", timeout=90000)
+        nav(page, start_url)
         pause(1.0, 2.0)
     else:
-        page.goto(HOME_PAGE, wait_until="domcontentloaded", timeout=90000)
+        nav(page, HOME_PAGE)
         pause(2.0, 4.0)
-        page.goto(ACCOUNT_PAGE, wait_until="domcontentloaded", timeout=90000)
+        nav(page, ACCOUNT_PAGE)
         pause(1.5, 3.0)
 
     entered_password = False
@@ -6080,6 +6125,15 @@ def cart_only_job(job):
         ship = order["ship_to"]
 
         def work(page, secrets, stage):
+            # Let the watchdog grab one picture of this page if the run wedges past the hard time limit.
+            def _stuck_shot(p=page):
+                try:
+                    img = base64.b64encode(p.screenshot(type="jpeg", quality=45, full_page=False)).decode()
+                except Exception:
+                    img = ""
+                if img:
+                    progress(note="stuck — watchdog snapshot", screenshot=img)
+            register_job_shotter(_stuck_shot)
             stage[0] = "signing in on Amazon"
             progress(note="signing in")
             state, reason = amazon_sign_in(page, label, secrets)
@@ -6096,7 +6150,7 @@ def cart_only_job(job):
             add_to_cart(page, order)
             stage[0] = "opening checkout"
             progress(note="opening checkout")
-            page.goto(CART_PAGE, wait_until="domcontentloaded", timeout=90000)
+            nav(page, CART_PAGE)
             settle(page)
             # A plain "Check the box to continue" checkpoint can sit over the cart; tick it and go on.
             if human_check(page) and pass_human_checkbox(page):
@@ -6105,7 +6159,7 @@ def cart_only_job(job):
                 # The checkout button may be missing because that checkpoint is covering the cart: pass it and retry once.
                 if human_check(page) and pass_human_checkbox(page):
                     settle(page)
-                    page.goto(CART_PAGE, wait_until="domcontentloaded", timeout=90000)
+                    nav(page, CART_PAGE)
                     settle(page)
                 if not safe_click(page, ["input[name='proceedToRetailCheckout']", "#sc-buy-box-ptc-button input"]):
                     raise Stop("The cart is empty or the checkout button is missing." + describe(page))
