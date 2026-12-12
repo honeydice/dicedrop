@@ -270,6 +270,16 @@ export interface OpsAccount {
   price_max?: number | null;
   /** Count of clean orders (ordered/shipped/delivered) — drives tier progression. */
   clean_orders?: number;
+  /** WSM funds fenced on this account for Prime (held out of orderable balance). */
+  prime_reserve?: number | null;
+  /** When Prime was marked active (trial start). */
+  prime_started_at?: string | null;
+  /** Estimated next Prime renewal date (yyyy-mm-dd). */
+  prime_renews_at?: string | null;
+  /** Last time the worker read this account's live Amazon balance. */
+  balance_checked_at?: string | null;
+  /** The live Amazon gift-card balance the worker last reported. */
+  gc_balance_reported?: number | null;
   /** All-time amount spent (sum of buy_cost) on this account. */
   spent_total: number;
   /** All-time count of orders on this account that have a return (in progress or completed). */

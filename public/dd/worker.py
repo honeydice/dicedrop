@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.68.0"
+VERSION = "0.69.0"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -1873,6 +1873,45 @@ def redeem_gift_card_job(job):
     except Exception as failure:
         say(ok=False, error=str(failure)[:300])
         log("redeem job error for " + label + ": " + str(failure)[:200])
+    finally:
+        current_job["text"] = ""
+
+
+# Read-only balance check: sign in, open the wallet/redeem page, read the live gift-card balance, and report it.
+# Never touches the cart or a card — just reads, so DiceDrop can reconcile its records (e.g. after a Prime charge).
+def balance_check_job(job):
+    label = job.get("account_label") or ""
+
+    def work(page, secrets, stage):
+        stage[0] = "signing in on Amazon"
+        st = amazon_sign_in(page, label, secrets)
+        if not st or st[0] != "signed_in":
+            raise Stop("Could not sign in to read the balance" + ((": " + st[1]) if st and len(st) > 1 and st[1] else "."))
+        stage[0] = "reading the gift-card balance"
+        page.goto(GC_REDEEM_PAGE, wait_until="domcontentloaded", timeout=90000)
+        pause(1.5, 3.0)
+        bal = read_gc_balance(page)
+        return {"ok": bal is not None, "balance": bal}
+
+    try:
+        current_job["text"] = "reading the balance on " + label
+        report(label, note="reading the balance", error="")
+        result, error, shot, _ = run_in_account_browser(
+            label, lambda text: report(label, note=text), work, reason="balance",
+            summary=lambda r, e: (bool(r and r.get("ok")), ("balance " + str(r.get("balance")) if (r and r.get("ok")) else (e or "balance read failed"))))
+        if result and result.get("balance") is not None:
+            try:
+                call("/api/worker/v1/accounts/balance", {"account_label": label, "balance": result.get("balance")})
+            except Exception as failure:
+                log("could not report the balance for " + label + ": " + str(failure)[:160])
+            report(label, note="balance read", error="")
+            log("balance for " + label + " = " + str(result.get("balance")))
+        else:
+            msg = error or "could not read the balance"
+            report(label, note="balance read failed", error=str(msg)[:300])
+            log("balance read for " + label + " failed: " + str(msg)[:160])
+    except Exception as failure:
+        log("balance job error for " + label + ": " + str(failure)[:200])
     finally:
         current_job["text"] = ""
         job_lock.release()
@@ -6479,6 +6518,14 @@ def main():
                     if job_lock.acquire(blocking=False, reserve=ORDER_RESERVE):
                         log("gift-card redeem requested for " + label)
                         start_job(redeem_gift_card_job, job, label)
+                # Read an account's live Amazon gift-card balance (no order, no card) so DiceDrop can reconcile.
+                for job in reply.get("balance_jobs", []):
+                    label = job.get("account_label") or ""
+                    if not label or label in busy_accounts:
+                        continue
+                    if job_lock.acquire(blocking=False, reserve=ORDER_RESERVE):
+                        log("balance check requested for " + label)
+                        start_job(balance_check_job, job, label)
                 # Warm-up browsing comes last: orders and order checks always go first.
                 for job in reply.get("warmup_jobs", []):
                     label = job.get("account_label") or ""

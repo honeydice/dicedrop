@@ -606,6 +606,28 @@ export async function setAccountStage(id: string, stage: 'live' | 'warmup' | 'ar
   }
 }
 
+export async function checkAccountBalance(id: string): Promise<Result> {
+  try {
+    const ctx = await operatorDb();
+    if (!ctx) return DENIED;
+    const { error } = await ctx.db.rpc('dd_ops_check_balance', { p_account: id });
+    return done(error);
+  } catch {
+    return FAILED;
+  }
+}
+
+export async function setPrimeActive(id: string, on: boolean): Promise<Result> {
+  try {
+    const ctx = await operatorDb();
+    if (!ctx) return DENIED;
+    const { error } = await ctx.db.rpc('dd_ops_prime_activate', { p_account: id, p_on: on });
+    return done(error);
+  } catch {
+    return FAILED;
+  }
+}
+
 /**
  * Bulk-creates warm-up browsers: mints AA### names from the highest seen, resolves a random carrier per
  * browser (or a chosen one), spreads them across the available boxes, and queues each for Multilogin

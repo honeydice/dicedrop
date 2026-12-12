@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { cardStatus, clearCardDetails, listProxies, saveAccount, saveCardDetails, setAccountTier, type AccountForm, type CardDetails } from '@/app/(console)/actions';
+import { cardStatus, checkAccountBalance, clearCardDetails, listProxies, saveAccount, saveCardDetails, setAccountTier, setPrimeActive, type AccountForm, type CardDetails } from '@/app/(console)/actions';
 import type { OpsAccount, OpsAccounts, OpsProxy } from '@/lib/types';
 import { btn, btnAccent, Dot, ErrorNote, field, label, TONE } from './ui';
 
@@ -68,6 +68,10 @@ export function AccountModal({ account, data, onClose, onSaved, defaultStage }: 
   const [cardSaved, setCardSaved] = useState<{ set: boolean; set_at: string | null }>({ set: false, set_at: null });
   const [cardNote, setCardNote] = useState('');
   const [tierLocked, setTierLocked] = useState(account?.tier_locked ?? false);
+  const [primeBusy, setPrimeBusy] = useState(false);
+  const [primeOn, setPrimeOn] = useState(!!account?.prime_started_at);
+  const [balBusy, setBalBusy] = useState(false);
+  const [balMsg, setBalMsg] = useState('');
   const [tierBusy, setTierBusy] = useState(false);
 
   useEffect(() => {
@@ -485,6 +489,52 @@ export function AccountModal({ account, data, onClose, onSaved, defaultStage }: 
                         />
                         Lock tier
                       </label>
+                    </div>
+                  </div>
+                ) : null}
+                {account ? (
+                  <div className="rounded-lg border border-edge bg-ink px-4 py-3 sm:col-span-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <div className="font-mono text-[11px] uppercase tracking-wide text-muted">Prime &amp; balance</div>
+                        <div className="mt-1 font-mono text-[13px] text-fg">
+                          {primeOn
+                            ? <>Prime active{account.prime_renews_at ? <span className="text-muted"> · renews {new Date(account.prime_renews_at + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span> : null}</>
+                            : <span className="text-muted">Prime not marked active</span>}
+                        </div>
+                        <div className="mt-1 text-[12px] text-muted">
+                          {Number(account.prime_reserve) > 0 ? <>Prime reserve ${Number(account.prime_reserve).toFixed(2)} (held, not orderable) · </> : null}
+                          {account.balance_checked_at
+                            ? <>Last balance ${Number(account.gc_balance_reported ?? 0).toFixed(2)} · checked {new Date(account.balance_checked_at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</>
+                            : 'Balance not checked yet'}
+                          {balMsg ? <span className="text-accent"> · {balMsg}</span> : null}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={balBusy}
+                          className="border border-edge bg-raised px-3 py-1.5 font-mono text-[12px] text-soft hover:text-fg disabled:opacity-40"
+                          onClick={async () => {
+                            setBalBusy(true); setBalMsg('');
+                            try { const r = await checkAccountBalance(account.id); setBalMsg(r.ok ? 'balance check queued' : 'failed'); } finally { setBalBusy(false); }
+                          }}
+                        >
+                          {balBusy ? 'checking…' : 'Check balance'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={primeBusy}
+                          className={`border px-3 py-1.5 font-mono text-[12px] disabled:opacity-40 ${primeOn ? 'border-edge bg-raised text-soft hover:text-fg' : 'border-accent bg-raised text-accent hover:bg-accent hover:text-onaccent'}`}
+                          onClick={async () => {
+                            const next = !primeOn;
+                            setPrimeBusy(true);
+                            try { const r = await setPrimeActive(account.id, next); if (r.ok) setPrimeOn(next); } finally { setPrimeBusy(false); }
+                          }}
+                        >
+                          {primeOn ? 'Prime off' : 'Prime activated'}
+                        </button>
+                      </div>
                     </div>
                   </div>
                 ) : null}
