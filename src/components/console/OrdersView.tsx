@@ -341,6 +341,9 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
           const look = isUnfunded(o) ? { fg: 'rgb(var(--muted))', bg: 'rgb(var(--line))' } : (LOOK[o.status] ?? LOOK.pending);
           // Actively being placed right now — the STATUS line animates blue with trailing dots.
           const live = o.status === 'ordering' || o.status === 'funding';
+          // In-flight states keep their whole-row tint the entire time (pink while waiting to place,
+          // yellow while being placed); settled states just flash briefly when freshly updated.
+          const active = o.status === 'pending' || o.status === 'funding' || o.status === 'ordering';
           const isOpen = open === o.id;
           const fresh = now !== null && now - new Date(o.updated_at).getTime() < 60000;
           const total = o.buy_cost ?? o.checkout?.total ?? null;
@@ -370,7 +373,7 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                 aria-expanded={isOpen}
                 onClick={() => setOpen(isOpen ? '' : o.id)}
                 className="cursor-pointer bg-ink even:bg-panel/40 hover:bg-raised"
-                style={fresh ? { background: look.bg } : undefined}
+                style={active || fresh ? { background: look.bg } : undefined}
               >
                 <td className={`${DS_TD} whitespace-nowrap font-mono text-accent`}>{o.dd_number}</td>
                 <td className={`${DS_TD} font-mono text-soft`}>{o.store_code ?? '—'}</td>
