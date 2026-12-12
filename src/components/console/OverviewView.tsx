@@ -15,10 +15,22 @@ function wait(minutes: number | null): string {
 
 type RevSide = { deposits: number; credit_sales: number; card_margin: number; gross: number; net: number };
 type RevenueBlock = { today: RevSide; all: RevSide };
+type PrimeEntry = { account: string; kind: string; amount: number; note: string; at: string };
+type PrimeUpcoming = { account: string; renews_at: string; days_until: number; reserved: number; est_amount: number };
+type PrimeLedger = {
+  entries: PrimeEntry[];
+  this_month_spend: number;
+  all_time_spend: number;
+  reserved_now: number;
+  active_count: number;
+  due_7d: number;
+  upcoming: PrimeUpcoming[];
+};
 
 export function OverviewView({ initial, initialError }: { initial: OpsOverview | null; initialError: string }) {
   const { data, error } = useLive<OpsOverview | null>('dd_ops_overview', undefined, initial, initialError);
   const { data: rev } = useLive<RevenueBlock | null>('dd_ops_revenue', undefined, null, '');
+  const { data: prime } = useLive<PrimeLedger | null>('dd_ops_prime_ledger', undefined, null, '');
   const now = useNow();
 
   if (!data) {
@@ -129,6 +141,62 @@ export function OverviewView({ initial, initialError }: { initial: OpsOverview |
         <Tile label="Redeemed today" value="—" hint="cards loaded" />
         <Tile label="Dust" value="—" hint="small stranded balances" />
       </section>
+
+      {prime ? (
+        <div className="mb-5">
+          <Card title="prime ledger" right={<Badge>{prime.active_count} active</Badge>}>
+            <section aria-label="Prime totals" className="flex flex-wrap gap-3 px-5 pt-4">
+              <Tile label="This month" value={money(prime.this_month_spend)} hint="Prime charges MTD" />
+              <Tile label="All-time" value={money(prime.all_time_spend)} hint="total Prime paid" />
+              <Tile label="Reserved now" value={money(prime.reserved_now)} hint="fenced for Prime" />
+              <Tile label="Due in 7 days" value={money(prime.due_7d)} hint="upcoming renewals" />
+            </section>
+            <div className="grid gap-5 px-5 pb-5 pt-4 lg:grid-cols-2">
+              <div>
+                <div className="mb-2 font-mono text-[11px] uppercase tracking-wide text-muted">Upcoming charges</div>
+                {prime.upcoming.length === 0 ? (
+                  <div className="font-mono text-[12px] text-muted">none scheduled</div>
+                ) : (
+                  <ul className="space-y-1 font-mono text-[12px]">
+                    {prime.upcoming.slice(0, 8).map((u) => {
+                      const fundDue = u.days_until <= 1 && Number(u.reserved) < 17;
+                      return (
+                        <li key={u.account} className="flex items-center justify-between gap-2">
+                          <span className="text-fg">{u.account}</span>
+                          <span className="text-right text-muted">
+                            {new Date(u.renews_at + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} · {u.days_until <= 0 ? 'due now' : `in ${u.days_until}d`} · est {money(u.est_amount)}
+                            {Number(u.reserved) > 0 ? <span className="text-good"> · funded</span> : fundDue ? <span className="text-warn"> · fund due</span> : null}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+              <div>
+                <div className="mb-2 font-mono text-[11px] uppercase tracking-wide text-muted">Recent activity</div>
+                {prime.entries.length === 0 ? (
+                  <div className="font-mono text-[12px] text-muted">no Prime activity yet</div>
+                ) : (
+                  <ul className="space-y-1 font-mono text-[12px]">
+                    {prime.entries.slice(0, 8).map((e, i) => (
+                      <li key={i} className="flex items-center justify-between gap-2">
+                        <span className="min-w-0 truncate text-muted" title={e.note}>
+                          <span className="text-fg">{e.account}</span> · {e.note}
+                        </span>
+                        <span className={Number(e.amount) < 0 ? 'shrink-0 text-bad' : 'shrink-0 text-good'}>
+                          {Number(e.amount) < 0 ? '' : '+'}
+                          {money(e.amount)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          </Card>
+        </div>
+      ) : null}
 
       <div className="mb-5">
         <Card title="orders.received, last 24 hours" right={<Badge>{o.received_24h}</Badge>}>
