@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.65.0"
+VERSION = "0.66.0"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -1867,7 +1867,7 @@ def redeem_gift_card_job(job):
             log("redeem for " + label + " ok (balance " + str(result.get("balance")) + ")")
         else:
             msg = error or (result.get("error") if result else "") or "redeem failed"
-            say(ok=False, error=msg)
+            say(ok=False, error=msg, screenshot=(shot or ""))
             report(label, note="gift card not added", error=str(msg)[:300], screenshot=shot)
             log("redeem for " + label + " failed: " + str(msg)[:160])
     except Exception as failure:
