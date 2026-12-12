@@ -31,9 +31,10 @@ function startingForm(a: OpsAccount | null): AccountForm {
     proxy_id: '',
     visibility: a?.visibility ?? 'public',
     allowed_clients: a?.allowed_clients ?? [],
-    max_pending_orders: a?.max_pending_orders != null ? String(a.max_pending_orders) : '',
+    // New accounts default to 1 open order and 1 order/day; existing accounts keep their own values.
+    max_pending_orders: a ? (a.max_pending_orders != null ? String(a.max_pending_orders) : '') : '1',
     daily_spend_cap: a?.daily_spend_cap != null ? String(a.daily_spend_cap) : '',
-    daily_order_cap: String(a?.daily_order_cap ?? 5),
+    daily_order_cap: a ? String(a.daily_order_cap ?? 1) : '1',
     auto_tracking: a?.auto_tracking ?? true,
     order_scan: a?.order_scan ?? false,
   };
