@@ -1200,50 +1200,60 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                 <p className="px-4 pb-4 font-mono text-[13px] text-muted">No active accounts yet.</p>
               ) : (
                 <div className="overflow-x-auto px-2 pb-3 sm:px-4">
-                  <table className="w-full min-w-[560px] font-mono text-[13px]">
+                  <table className="w-full min-w-[760px] border-collapse">
                     <thead>
-                      <tr className="border-b border-line text-muted">
-                        <th className="px-3 py-2 text-left font-medium">account</th>
-                        <th className="px-3 py-2 text-right font-medium">avg orders/day</th>
-                        <th className="px-3 py-2 text-right font-medium">total orders</th>
-                        <th className="px-3 py-2 text-right font-medium">total spent</th>
-                        <th className="px-3 py-2 text-right font-medium">returns</th>
-                        <th className="px-3 py-2 text-right font-medium">added</th>
+                      <tr>
+                        <th className={DS_TH}><span className={DS_TH_INNER}>Account</span></th>
+                        <th className={DS_TH}><span className={`${DS_TH_INNER} text-right`}>Avg orders/day</span></th>
+                        <th className={DS_TH}><span className={`${DS_TH_INNER} text-right`}>Total orders</span></th>
+                        <th className={DS_TH}><span className={`${DS_TH_INNER} text-right`}>Total spent</span></th>
+                        <th className={DS_TH}><span className={`${DS_TH_INNER} text-right`}>Returns</span></th>
+                        <th className={DS_TH}><span className={DS_TH_INNER}>Added (login)</span></th>
+                        <th className={DS_TH}><span className={DS_TH_INNER}>First order</span></th>
+                        <th className={DS_TH}><span className={DS_TH_INNER}>Last order</span></th>
                       </tr>
                     </thead>
                     <tbody>
                       {stats.map((a) => {
                         const d = ageDays(a);
                         return (
-                          <tr key={a.id} className="border-b border-divider last:border-b-0">
-                            <td className="px-3 py-2 font-medium text-fg">{a.label}</td>
-                            <td className="px-3 py-2 text-right text-fg">{avgPerDay(a).toFixed(1)}</td>
-                            <td className="px-3 py-2 text-right text-fg">{a.orders_total}</td>
-                            <td className="px-3 py-2 text-right text-fg">{money(Number(a.spent_total))}</td>
-                            <td className="px-3 py-2 text-right text-fg">
+                          <tr key={a.id} className="bg-ink even:bg-panel/40 hover:bg-raised">
+                            <td className={`${DS_TD} font-mono font-medium text-fg`}>{a.label}</td>
+                            <td className={`${DS_TD} text-right font-mono text-fg`}>{avgPerDay(a).toFixed(1)}</td>
+                            <td className={`${DS_TD} text-right font-mono text-fg`}>{a.orders_total}</td>
+                            <td className={`${DS_TD} text-right font-mono text-fg`}>{money(Number(a.spent_total))}</td>
+                            <td className={`${DS_TD} text-right font-mono`}>
                               {Number(a.returns_total ?? 0) === 0 ? <span className="text-muted">0</span> : (
                                 <>
-                                  {a.returns_total}
+                                  <span className="text-fg">{a.returns_total}</span>
                                   {Number(a.returns_open ?? 0) > 0 ? <span className="text-warn"> · {a.returns_open} open</span> : null}
                                 </>
                               )}
                             </td>
-                            <td className="px-3 py-2 text-right text-muted">
+                            <td className={`${DS_TD} font-mono text-muted`}>
                               {a.warmup_started_at ? new Date(a.warmup_started_at).toLocaleDateString() : '—'}
                               {d !== null ? ` · ${d}d` : ''}
+                            </td>
+                            <td className={`${DS_TD} font-mono text-muted`}>
+                              {a.first_order_at ? new Date(a.first_order_at).toLocaleDateString() : '—'}
+                            </td>
+                            <td className={`${DS_TD} font-mono text-muted`}>
+                              {a.last_order_at ? new Date(a.last_order_at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—'}
                             </td>
                           </tr>
                         );
                       })}
                     </tbody>
                     <tfoot>
-                      <tr className="border-t border-line text-muted">
-                        <td className="px-3 py-2 text-left font-medium">{live.length} accounts</td>
-                        <td className="px-3 py-2" />
-                        <td className="px-3 py-2 text-right text-fg">{totalOrders}</td>
-                        <td className="px-3 py-2 text-right text-fg">{money(totalSpent)}</td>
-                        <td className="px-3 py-2 text-right text-fg">{totalReturns}</td>
-                        <td className="px-3 py-2" />
+                      <tr>
+                        <td className={`${DS_TD} font-mono font-medium text-muted`}>{live.length} accounts</td>
+                        <td className={DS_TD} />
+                        <td className={`${DS_TD} text-right font-mono text-fg`}>{totalOrders}</td>
+                        <td className={`${DS_TD} text-right font-mono text-fg`}>{money(totalSpent)}</td>
+                        <td className={`${DS_TD} text-right font-mono text-fg`}>{totalReturns}</td>
+                        <td className={DS_TD} />
+                        <td className={DS_TD} />
+                        <td className={DS_TD} />
                       </tr>
                     </tfoot>
                   </table>
