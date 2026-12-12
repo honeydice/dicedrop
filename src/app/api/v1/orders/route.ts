@@ -128,6 +128,17 @@ export async function POST(req: Request) {
     const { data, error } = await auth.db.rpc('dd_api_create_order', { p_key: auth.key, p_order: order });
     if (error) return fromDbError(error);
 
+    // Billing gate: a paused / out-of-credits / underfunded client is rejected without creating an order.
+    // The client is also notified by webhook (order.insufficient_funds / _credits / account_paused).
+    if (data?.rejected) {
+      const reason = str(data.reason) ?? 'rejected';
+      const message =
+        reason === 'account_paused' ? 'This account is paused. Contact us to resume ordering.'
+          : reason === 'insufficient_credits' ? 'Insufficient ordering credits. Add credits to place orders.'
+            : 'Insufficient wallet funds for this order. Add funds to place orders.';
+      return apiError(reason === 'account_paused' ? 403 : 402, reason, message);
+    }
+
     const duplicate = Boolean(data?.duplicate);
     return NextResponse.json({ order: publicOrder(data.order), duplicate, requeued: Boolean(data?.requeued) }, { status: duplicate ? 200 : 201 });
   } catch {
