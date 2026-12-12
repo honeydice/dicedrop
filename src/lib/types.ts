@@ -285,6 +285,8 @@ export interface OpsDataUsage {
 export interface OpsAccounts {
   accounts: OpsAccount[];
   totp_expires_in: number;
+  /** Unassigned 'new' gift-card balance in the library (reserve) — part of order $ capacity. */
+  reserve?: number;
   boxes: Named[];
   clients: Named[];
   cards: OpsCard[];

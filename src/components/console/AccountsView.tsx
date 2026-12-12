@@ -50,7 +50,14 @@ function isWarming(a: OpsAccount): boolean {
  * yellow = active but not ordering (ordering off / warm-up); red = an issue to fix
  * (sign-in, verification, bot check, hold, locked, vps offline); grey/blue = idle or in-flight.
  */
-function statusOf(a: OpsAccount): { text: string; tone: ChipTone } {
+// A live, ordering-on account that can't take an order this second because it hit its open-order
+// or daily-order cap: shown "Active - Paused" (yellow). Only truly free accounts stay green "Active".
+function isMaxed(a: OpsAccount): boolean {
+  const dailyMaxed = Number(a.orders_today) >= Number(a.daily_order_cap);
+  const openMaxed = a.max_pending_orders != null && Number(a.open_orders ?? 0) >= Number(a.max_pending_orders);
+  return dailyMaxed || openMaxed;
+}
+function statusOf(a: OpsAccount, now: number): { text: string; tone: ChipTone } {
   // Red — needs attention
   if (a.hold_reason) return { text: 'Flagged', tone: 'bad' };
   if (a.robot_check_at) return { text: 'Bot check', tone: 'bad' };
@@ -70,7 +77,10 @@ function statusOf(a: OpsAccount): { text: string; tone: ChipTone } {
   if (isWarming(a)) return { text: 'Warm Up Mode', tone: 'warn' };
   if (a.ordering_enabled === false) return { text: 'Ordering off', tone: 'warn' };
   if (a.session_state !== 'signed_in') return { text: 'Signed out', tone: 'warn' };
-  // Green — signed in, ordering on, nothing wrong
+  // Yellow — fully live but temporarily paused because its caps are maxed (cooldown keeps its own blue chip).
+  const cooling = !!a.cooldown_until && new Date(a.cooldown_until).getTime() > now;
+  if (!cooling && isMaxed(a)) return { text: 'Active - Paused', tone: 'warn' };
+  // Green — signed in, ordering on, free to take an order
   return { text: 'Active', tone: 'good' };
 }
 
@@ -325,6 +335,34 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
   const ordersToday = data.accounts.reduce((sum, a) => sum + Number(a.orders_today), 0);
   const capacity = data.accounts.filter((a) => a.status === 'active' || a.status === 'warming').reduce((sum, a) => sum + Number(a.daily_order_cap), 0);
 
+  // Fleet-wide snapshot for the summary strip: where every account stands, how many order slots are
+  // actually free right now, and the dollars we can spend (active accounts' cards + unassigned reserve).
+  const fleet = useMemo(() => {
+    const now = Date.now();
+    let active = 0, paused = 0, cooldown = 0, ordersOff = 0, warmup = 0, flagged = 0, slots = 0, funds = 0;
+    for (const a of data.accounts) {
+      const stage = a.stage ?? 'live';
+      if (stage === 'archived') continue;
+      if (stage === 'warmup') { warmup++; continue; }
+      const attention = !!a.hold_reason || !!a.robot_check_at || a.status === 'locked' || a.session_state === 'locked'
+        || (a.browser_state === 'open' && (a.browser_note ?? '').startsWith('NEEDS YOU'))
+        || a.session_state === 'verification' || (!!a.box_id && a.box_online !== true) || a.session_state === 'needs_sign_in';
+      if (attention) { flagged++; continue; }
+      if (a.status === 'paused' || a.ordering_enabled === false) { ordersOff++; continue; }
+      if (!a.box_id || a.session_state !== 'signed_in') { ordersOff++; continue; }
+      // Live, ordering on, signed in → its gift-card balance is spendable.
+      funds += Number(a.gc_balance || 0);
+      const cooling = !!a.cooldown_until && new Date(a.cooldown_until).getTime() > now;
+      if (cooling) { cooldown++; continue; }
+      const dailyRem = Math.max(0, Number(a.daily_order_cap) - Number(a.orders_today));
+      const openRem = a.max_pending_orders != null ? Math.max(0, Number(a.max_pending_orders) - Number(a.open_orders ?? 0)) : dailyRem;
+      const free = Math.min(dailyRem, openRem);
+      if (free <= 0) paused++; else { active++; slots += free; }
+    }
+    const reserve = Number(data.reserve || 0);
+    return { active, paused, cooldown, ordersOff, warmup, flagged, slots, funds, reserve, dollars: funds + reserve };
+  }, [data]);
+
   return (
     <>
       <AccessHead
@@ -345,6 +383,33 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
           </button>
         </div>
       </AccessHead>
+
+      <div className="mb-4 flex flex-wrap items-stretch gap-2">
+        {([
+          ['Active', fleet.active, TONE.good],
+          ['Active · Paused', fleet.paused, TONE.warn],
+          ['Cooldown', fleet.cooldown, 'rgb(var(--accent))'],
+          ['Orders off', fleet.ordersOff, 'rgb(var(--muted))'],
+          ['Warm-up', fleet.warmup, '#c4b5fd'],
+          ['Flagged', fleet.flagged, TONE.bad],
+        ] as [string, number, string][]).map(([label, value, color]) => (
+          <div key={label} className="flex min-w-[112px] flex-1 items-center gap-2 border border-line bg-panel px-3 py-2">
+            <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: color }} />
+            <span className="font-mono text-[11px] uppercase tracking-wide text-muted">{label}</span>
+            <span className="ml-auto font-mono text-[15px] font-bold text-fg">{value}</span>
+          </div>
+        ))}
+        <div className="flex min-w-[120px] flex-1 flex-col justify-center border border-edge bg-raised px-3 py-2">
+          <span className="font-mono text-[11px] uppercase tracking-wide text-muted">Order capacity</span>
+          <span className="font-mono text-[15px] font-bold text-fg">{fleet.slots} slot{fleet.slots === 1 ? '' : 's'}</span>
+        </div>
+        <div className="flex min-w-[150px] flex-1 flex-col justify-center border border-edge bg-raised px-3 py-2">
+          <span className="font-mono text-[11px] uppercase tracking-wide text-muted">$ capacity</span>
+          <span className="font-mono text-[15px] font-bold" style={{ color: TONE.good }}>{money(fleet.dollars)}</span>
+          <span className="font-mono text-[10px] text-faint">{money(fleet.funds)} on accts · {money(fleet.reserve)} reserve</span>
+        </div>
+      </div>
+
       <ErrorNote message={error} />
 
       {adding || editId ? (
@@ -593,7 +658,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
           const full = Number(a.orders_today) >= Number(a.daily_order_cap);
           const paused = a.status === 'paused';
           const warming = isWarming(a);
-          const stat = statusOf(a);
+          const stat = statusOf(a, Date.now());
           // Cooldown: resting after a recent order. Overrides the green "Active" with a blue countdown.
           const cooldownMs = a.cooldown_until ? new Date(a.cooldown_until).getTime() - Date.now() : 0;
           const cooling = cooldownMs > 0 && stat.tone === 'good';
