@@ -1172,9 +1172,13 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
           if (!Number.isFinite(ms) || ms < 0) return null;
           return Math.floor(ms / 86400000);
         };
+        // Avg orders/day is measured from the first order actually placed, not when the account was added.
         const avgPerDay = (a: OpsAccount): number => {
-          const d = ageDays(a);
-          return Number(a.orders_total) / Math.max(1, d ?? 1);
+          if (!a.first_order_at) return 0;
+          const since = Date.now() - new Date(a.first_order_at).getTime();
+          if (!Number.isFinite(since) || since < 0) return 0;
+          const days = Math.max(1, Math.ceil(since / 86400000));
+          return Number(a.orders_total) / days;
         };
         const stats = [...live].sort((a, b) => Number(b.spent_total) - Number(a.spent_total));
         const totalOrders = live.reduce((s, a) => s + Number(a.orders_total), 0);

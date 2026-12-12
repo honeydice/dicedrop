@@ -258,6 +258,8 @@ export interface OpsAccount {
   /** Current gift-card balance loaded on this account (sum of its cards' remaining). */
   gc_balance: number;
   orders_total: number;
+  /** When the first order was actually placed on this account (null = none placed yet). Basis for avg orders/day. */
+  first_order_at?: string | null;
   /** All-time amount spent (sum of buy_cost) on this account. */
   spent_total: number;
   /** All-time count of orders on this account that have a return (in progress or completed). */
