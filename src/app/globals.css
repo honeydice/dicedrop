@@ -119,7 +119,10 @@ label {
 .dd-working::after {
   content: '.';
   display: inline-block;
-  width: 1.1em;
+  width: 1.5em;
+  white-space: nowrap;
+  overflow: hidden;
+  vertical-align: bottom;
   text-align: left;
   animation: dd-working-dots 1.2s steps(1, end) infinite;
 }
