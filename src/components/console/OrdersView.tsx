@@ -346,6 +346,12 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
           const active = o.status === 'pending' || o.status === 'funding' || o.status === 'ordering';
           const isOpen = open === o.id;
           const fresh = now !== null && now - new Date(o.updated_at).getTime() < 60000;
+          // Timestamp of the current status — when it shipped / delivered / was placed, else last change.
+          const statusAt =
+            o.status === 'delivered' ? (o.delivered_at ?? o.updated_at)
+              : o.status === 'shipped' ? (o.shipped_at ?? o.updated_at)
+                : o.status === 'ordered' ? (o.placed_at ?? o.updated_at)
+                  : o.updated_at;
           const total = o.buy_cost ?? o.checkout?.total ?? null;
           const window_ = o.checkout?.delivery_estimate ? expected(o.checkout.delivery_estimate) : '';
           const shipping = [o.carrier, o.tracking_number].filter(Boolean).join(' ');
@@ -417,11 +423,21 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                   >
                     {isUnfunded(o) ? (o.issue_reason ?? '').toLowerCase() : isWaiting(o) ? 'waiting for account' : needsHelp(o) ? 'help' : o.return_state === 'in_progress' ? 'return' : o.return_state === 'completed' ? 'returned' : o.needs_attention ? 'needs attention' : o.status}
                   </span>
+                  {now && statusAt ? (
+                    <div className="mt-0.5 whitespace-nowrap font-mono text-[10px] text-muted">
+                      {new Date(statusAt).toLocaleDateString(undefined, { month: 'numeric', day: 'numeric' })} {new Date(statusAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
+                    </div>
+                  ) : null}
                 </td>
                 <td className={`${DS_TD} font-mono text-[11px] text-muted`}>{o.amazon_order_id ?? '—'}</td>
                 <td className={`${DS_TD} whitespace-nowrap text-right font-mono tabular-nums`}>{money(total)}</td>
                 <td className={`${DS_TD} whitespace-nowrap font-mono text-muted`}>
-                  {now ? new Date(o.placed_at ?? o.created_at ?? o.updated_at).toLocaleDateString(undefined, { month: 'numeric', day: 'numeric' }) : ' '}
+                  {now ? (
+                    <div className="leading-tight">
+                      <div>{new Date(o.placed_at ?? o.created_at ?? o.updated_at).toLocaleDateString(undefined, { month: 'numeric', day: 'numeric' })}</div>
+                      <div className="text-[10px] text-soft">{new Date(o.placed_at ?? o.created_at ?? o.updated_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</div>
+                    </div>
+                  ) : ' '}
                 </td>
                 <td className={`${DS_TD} whitespace-nowrap`} onClick={(e) => e.stopPropagation()}>
                   {(['retry', 'hold', 'cancel'] as Action[])
