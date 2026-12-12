@@ -342,7 +342,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
     })
     .sort((x, y) => CAT_RANK[statusCategory(x)] - CAT_RANK[statusCategory(y)] || x.label.localeCompare(y.label));
 
-  const { shown, pager } = usePaged(rows, `${view}:${folder}:${filter}`);
+  const { shown, pager } = usePaged(rows, `${view}:${folder}:${filter}`, 50);
   const ordersToday = data.accounts.reduce((sum, a) => sum + Number(a.orders_today), 0);
   const capacity = data.accounts.filter((a) => a.status === 'active' || a.status === 'warming').reduce((sum, a) => sum + Number(a.daily_order_cap), 0);
 
