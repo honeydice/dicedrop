@@ -1204,6 +1204,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                     <thead>
                       <tr>
                         <th className={DS_TH}><span className={DS_TH_INNER}>Account</span></th>
+                        <th className={DS_TH}><span className={DS_TH_INNER}>Email</span></th>
                         <th className={DS_TH}><span className={`${DS_TH_INNER} text-right`}>Avg orders/day</span></th>
                         <th className={DS_TH}><span className={`${DS_TH_INNER} text-right`}>Total orders</span></th>
                         <th className={DS_TH}><span className={`${DS_TH_INNER} text-right`}>Total spent</span></th>
@@ -1219,6 +1220,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                         return (
                           <tr key={a.id} className="bg-ink even:bg-panel/40 hover:bg-raised">
                             <td className={`${DS_TD} font-mono font-medium text-fg`}>{a.label}</td>
+                            <td className={`${DS_TD} font-mono text-muted`}>{a.login_email ?? '—'}</td>
                             <td className={`${DS_TD} text-right font-mono text-fg`}>{avgPerDay(a).toFixed(1)}</td>
                             <td className={`${DS_TD} text-right font-mono text-fg`}>{a.orders_total}</td>
                             <td className={`${DS_TD} text-right font-mono text-fg`}>{money(Number(a.spent_total))}</td>
@@ -1247,6 +1249,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                     <tfoot>
                       <tr>
                         <td className={`${DS_TD} font-mono font-medium text-muted`}>{live.length} accounts</td>
+                        <td className={DS_TD} />
                         <td className={DS_TD} />
                         <td className={`${DS_TD} text-right font-mono text-fg`}>{totalOrders}</td>
                         <td className={`${DS_TD} text-right font-mono text-fg`}>{money(totalSpent)}</td>
