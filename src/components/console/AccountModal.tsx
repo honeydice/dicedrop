@@ -171,7 +171,7 @@ export function AccountModal({ account, data, onClose, onSaved, defaultStage }: 
         </div>
 
         <div role="tablist" aria-label="Account sections" className="flex flex-wrap gap-1 border-b border-line px-3">
-          {TABS.filter((t) => editing || t.id !== 'payment').map((t) => (
+          {TABS.filter((t) => t.id !== 'payment').map((t) => (
             <button
               key={t.id}
               type="button"
@@ -250,30 +250,6 @@ export function AccountModal({ account, data, onClose, onSaved, defaultStage }: 
                     className={field}
                   />
                 </div>
-                {editing ? (
-                  <>
-                    <div>
-                      <label htmlFor="am-name" className={label}>
-                        Billing full name
-                      </label>
-                      <input id="am-name" maxLength={80} value={form.billing_name} onChange={(e) => set({ billing_name: e.target.value })} className={field} />
-                    </div>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label htmlFor="am-zip" className={label}>
-                          Zip code
-                        </label>
-                        <input id="am-zip" maxLength={10} inputMode="numeric" value={form.billing_zip} onChange={(e) => set({ billing_zip: e.target.value })} className={field} />
-                      </div>
-                      <div>
-                        <label htmlFor="am-phone" className={label}>
-                          Billing phone
-                        </label>
-                        <input id="am-phone" maxLength={20} inputMode="tel" value={form.billing_phone} onChange={(e) => set({ billing_phone: e.target.value })} className={field} />
-                      </div>
-                    </div>
-                  </>
-                ) : null}
                 <div className="sm:col-span-2">
                   <label htmlFor="am-totp" className={label}>
                     Verification code key (authenticator app)
