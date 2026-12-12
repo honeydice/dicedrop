@@ -211,7 +211,7 @@ const { order } = await res.json();   // order.id, order.status
                                   {c.auto_order ? 'Auto-order on' : 'Auto-order off'}
                                 </button>
                                 <button type="button" className={btn} onClick={() => { setDepFor(depFor === c.id ? '' : c.id); setDepAmt(''); }}>
-                                  Deposit
+                                  Make a payment
                                 </button>
                                 <button
                                   type="button"
@@ -234,15 +234,15 @@ const { order } = await res.json();   // order.id, order.status
                                     e.preventDefault();
                                     const amt = Number(depAmt);
                                     if (!Number.isFinite(amt) || amt <= 0) return;
-                                    const result = await run(() => clientDeposit(c.id, amt, 'Deposit'));
+                                    const result = await run(() => clientDeposit(c.id, amt, 'Payment'));
                                     if (result?.ok) { setDepFor(''); setDepAmt(''); }
                                   }}
                                 >
                                   <div className="flex-1 basis-44">
-                                    <label htmlFor={`dep-${c.id}`} className={label}>Deposit amount (money paid in)</label>
+                                    <label htmlFor={`dep-${c.id}`} className={label}>Payment amount (money paid in)</label>
                                     <input id={`dep-${c.id}`} type="number" min="0" step="0.01" value={depAmt} onChange={(e) => setDepAmt(e.target.value)} placeholder="1000.00" className={field} />
                                   </div>
-                                  <button type="submit" disabled={busy || !(Number(depAmt) > 0)} className={btnAccent}>Add deposit</button>
+                                  <button type="submit" disabled={busy || !(Number(depAmt) > 0)} className={btnAccent}>Add payment</button>
                                 </form>
                               ) : null}
 
