@@ -334,9 +334,9 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
             <thead>
               <tr>
                 <th className={DS_TH}><span className={DS_TH_INNER}>Order</span></th>
-                <th className={DS_TH}><span className={DS_TH_INNER}>Store</span></th>
-                <th className={DS_TH}><span className={DS_TH_INNER}>Item</span></th>
                 <th className={DS_TH}><span className={DS_TH_INNER}>Account</span></th>
+                <th className={DS_TH}><span className={DS_TH_INNER}>Item</span></th>
+                <th className={DS_TH}><span className={DS_TH_INNER}>Client</span></th>
                 <th className={DS_TH}><span className={DS_TH_INNER}>Status</span></th>
                 <th className={DS_TH}><span className={DS_TH_INNER}>Timestamp</span></th>
                 <th className={DS_TH}><span className={DS_TH_INNER}>Amazon #</span></th>
@@ -391,7 +391,7 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                 style={active || fresh ? { background: look.bg } : undefined}
               >
                 <td className={`${DS_TD} whitespace-nowrap font-mono text-accent`}>{o.dd_number}</td>
-                <td className={`${DS_TD} font-mono text-soft`}>{o.store_code ?? '—'}</td>
+                <td className={`${DS_TD} font-mono text-muted`}>{o.account_label ?? '—'}</td>
                 <td className={`${DS_TD} max-w-[280px]`} title={o.title ?? o.asin ?? ''}>
                   <div className="truncate">
                     {o.asin ? (
@@ -412,7 +412,7 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                     {o.cancel_requested ? <span className="ml-2 text-warn">· cancel req</span> : null}
                   </div>
                 </td>
-                <td className={`${DS_TD} font-mono text-muted`}>{o.account_label ?? '—'}</td>
+                <td className={`${DS_TD} font-mono text-soft`}>{o.client_name ?? '—'}</td>
                 <td className={DS_TD}>
                   <span
                     className={`${CHIP} ${statusChipClasses(
