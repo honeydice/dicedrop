@@ -32,7 +32,7 @@ const LOOK: Record<OrderStatus, { fg: string; bg: string }> = {
   cancelled: { fg: 'var(--st-cancelled-fg)', bg: 'var(--st-cancelled-bg)' },
 };
 
-type TabId = 'all' | 'pending' | 'ordering' | 'ordered' | 'shipped' | 'delivered' | 'issue';
+type TabId = 'all' | 'pending' | 'waiting' | 'ordering' | 'ordered' | 'shipped' | 'delivered' | 'issue';
 
 /** Solid status colors for the row label: pink pending, yellow ordering, blue ordered, green delivered. */
 const PILL: Record<string, { bg: string; fg: string }> = {
@@ -50,6 +50,7 @@ const PILL: Record<string, { bg: string; fg: string }> = {
 const TABS: { id: TabId; label: string; dot: string }[] = [
   { id: 'all', label: 'All', dot: 'var(--st-all-fg)' },
   { id: 'pending', label: 'Pending', dot: PILL.pending.bg },
+  { id: 'waiting', label: 'Waiting', dot: '#fbbf24' },
   { id: 'ordering', label: 'Ordering', dot: PILL.ordering.bg },
   { id: 'ordered', label: 'Ordered', dot: PILL.ordered.bg },
   { id: 'shipped', label: 'Shipped', dot: PILL.shipped.bg },
@@ -74,9 +75,11 @@ function needsHelp(o: OpsOrder): boolean {
 function isUnfunded(o: OpsOrder): boolean {
   return o.status === 'issue' && (o.issue_reason === 'Insufficient funds' || o.issue_reason === 'Insufficient credits');
 }
-/** The status a row is filtered/counted under — billing rejections sit apart from real issues. */
+/** The status a row is filtered/counted under — billing rejections and account-waits sit apart. */
 function effStatus(o: OpsOrder): string {
-  return isUnfunded(o) ? 'unfunded' : o.status;
+  if (isUnfunded(o)) return 'unfunded';
+  if (isWaiting(o)) return 'waiting';
+  return o.status;
 }
 /** Pending but no buyer account is free yet — still auto-retrying, so label it accurately. */
 function isWaiting(o: OpsOrder): boolean {
