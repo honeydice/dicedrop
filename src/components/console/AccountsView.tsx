@@ -164,6 +164,14 @@ function fmtBytes(n: number): string {
 export function AccountsView({ initial, initialError, dataUsage }: { initial: OpsAccounts; initialError: string; dataUsage?: OpsDataUsage | null }) {
   const { data, error, setError, refresh } = useLive<OpsAccounts>('dd_ops_accounts', undefined, initial, initialError);
   const now = useNow();
+  // Per-second tick so cooldown countdowns run live (useNow only ticks every 15s). Runs only while cooling.
+  const [, setCdTick] = useState(0);
+  useEffect(() => {
+    const anyCooling = data.accounts.some((a) => a.cooldown_until && new Date(a.cooldown_until).getTime() > Date.now());
+    if (!anyCooling) return;
+    const t = setInterval(() => setCdTick((x) => (x + 1) % 3600), 1000);
+    return () => clearInterval(t);
+  }, [data]);
   // The lanes: live (order-eligible, the default), warm-up (browse-only), and archived (Trash — inert).
   const [view, setView] = useState<'live' | 'warmup' | 'archived'>('live');
   const [filter, setFilter] = useState<Filter>('all');
@@ -587,7 +595,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
           const warming = isWarming(a);
           const stat = statusOf(a);
           // Cooldown: resting after a recent order. Overrides the green "Active" with a blue countdown.
-          const cooldownMs = a.cooldown_until && now ? new Date(a.cooldown_until).getTime() - now : 0;
+          const cooldownMs = a.cooldown_until ? new Date(a.cooldown_until).getTime() - Date.now() : 0;
           const cooling = cooldownMs > 0 && stat.tone === 'good';
           const toggle = () => setOpen((prev) => { const n = new Set(prev); if (n.has(a.id)) n.delete(a.id); else n.add(a.id); return n; });
           return (
