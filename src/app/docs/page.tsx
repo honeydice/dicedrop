@@ -1,4 +1,8 @@
 import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
+import { getOperator } from '@/lib/context';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'DiceDrop API',
@@ -134,7 +138,9 @@ function Table({ rows }: { rows: [string, string][] }) {
   );
 }
 
-export default function DocsPage() {
+export default async function DocsPage() {
+  const me = await getOperator().catch(() => null);
+  if (me?.isOperator !== true) redirect('/login');
   return (
     <main className="min-h-screen bg-ink text-fg">
       <div className="mx-auto max-w-[860px] px-4 py-12">

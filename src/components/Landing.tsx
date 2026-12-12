@@ -15,9 +15,11 @@ export function Landing({ isOperator }: { isOperator: boolean }) {
             <span className="wm">Dice<span className="d">Drop</span></span>
           </a>
           <div className="nav-right">
-            <Link className="btn-link" href="/docs">Docs</Link>
             {isOperator ? (
-              <Link className="btn btn-ghost" href="/dashboard">Dashboard &rarr;</Link>
+              <>
+                <Link className="btn-link" href="/docs">Docs</Link>
+                <Link className="btn btn-ghost" href="/dashboard">Dashboard &rarr;</Link>
+              </>
             ) : (
               <Link className="btn-link" href="/login">Sign in</Link>
             )}
@@ -27,7 +29,7 @@ export function Landing({ isOperator }: { isOperator: boolean }) {
 
       <header className="hero" id="top">
         <div className="wrap">
-          <span className="pill"><span className="dot" />Coming soon</span>
+          <span className="pill"><span className="dot" />Managed Orders Infrastructure</span>
 
           <div className="wordmark" aria-label="DiceDrop">
             <span className="lx">Dice</span>
@@ -45,7 +47,6 @@ export function Landing({ isOperator }: { isOperator: boolean }) {
 
           <div className="cta-row">
             <WaitlistModal />
-            <Link className="btn btn-ghost" href="/docs">Read the docs</Link>
           </div>
           <div className="micro">Join the waitlist &middot; We&rsquo;ll onboard your stores at launch</div>
 
@@ -74,8 +75,14 @@ export function Landing({ isOperator }: { isOperator: boolean }) {
             <span className="wm">Dice<span style={{ color: 'var(--accent)' }}>Drop</span></span>
           </a>
           <div className="links">
-            <Link href="/docs">Docs</Link>
-            {isOperator ? <Link href="/dashboard">Dashboard</Link> : <Link href="/login">Sign in</Link>}
+            {isOperator ? (
+              <>
+                <Link href="/docs">Docs</Link>
+                <Link href="/dashboard">Dashboard</Link>
+              </>
+            ) : (
+              <Link href="/login">Sign in</Link>
+            )}
           </div>
           <small>&copy; 2026 DiceDrop. All rights reserved.</small>
         </div>
@@ -127,8 +134,8 @@ const CSS = `
 .ddhome .cta-row{display:flex;gap:.8rem;justify-content:center;flex-wrap:wrap;margin-top:2rem}
 .ddhome .micro{margin-top:1.1rem;font-family:var(--mono);font-size:.74rem;color:var(--faint);letter-spacing:.04em}
 
-.ddhome .wordmark{display:inline-flex;align-items:flex-start;gap:.08em;font-family:var(--digital);font-weight:800;
-  font-size:clamp(1.6rem,3.6vw,2.3rem);letter-spacing:.05em;line-height:.9;margin-top:1.5rem}
+.ddhome .wordmark{display:flex;justify-content:center;align-items:flex-start;gap:.08em;font-family:var(--digital);font-weight:800;
+  font-size:clamp(2rem,4.6vw,3rem);letter-spacing:.05em;line-height:.9;margin:2.6rem auto .6rem}
 .ddhome .wordmark .drop{position:relative;display:flex;flex-direction:column;align-items:center;color:var(--accent);line-height:.78}
 .ddhome .wordmark .lx{display:block}
 .ddhome .wordmark .d1{font-size:.8em}.ddhome .wordmark .d2{font-size:.63em}.ddhome .wordmark .d3{font-size:.5em}
