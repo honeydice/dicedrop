@@ -137,7 +137,9 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
       const r = (res ?? {}) as { added?: number; skipped?: number; batch?: string | null; total_value?: number; batch_no?: number };
       // If WSM's acquisition cost was entered, record it so DiceDrop's card margin is tracked.
       const paid = Number(cashPaid);
-      const back = Number(cashback);
+      const backPct = Number(cashback);
+      // Cashback is entered as a % of the amount paid (or face value if no cash price was entered).
+      const back = backPct > 0 ? (backPct / 100) * (paid > 0 ? paid : (r.total_value ?? stagedValue)) : 0;
       if (r.batch_no && (paid > 0 || back > 0)) {
         await supabase.rpc('dd_ops_batch_cost', { p_batch_no: r.batch_no, p_cash_paid: paid > 0 ? paid : null, p_cashback: back > 0 ? back : null });
       }
@@ -252,11 +254,17 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
                 <input id="batch-paid" type="number" min="0" step="0.01" value={cashPaid} onChange={(e) => setCashPaid(e.target.value)} placeholder={money2(stagedValue)} className="w-32 border border-edge bg-ink px-2.5 py-1.5 font-mono text-[13px] text-fg" />
               </div>
               <div>
-                <label htmlFor="batch-cashback" className="mb-1 block font-mono text-[11px] uppercase tracking-wide text-muted">Cashback earned</label>
-                <input id="batch-cashback" type="number" min="0" step="0.01" value={cashback} onChange={(e) => setCashback(e.target.value)} placeholder="0.00" className="w-32 border border-edge bg-ink px-2.5 py-1.5 font-mono text-[13px] text-fg" />
+                <label htmlFor="batch-cashback" className="mb-1 block font-mono text-[11px] uppercase tracking-wide text-muted">Cashback %</label>
+                <div className="flex items-center gap-1">
+                  <input id="batch-cashback" type="number" min="0" step="0.01" value={cashback} onChange={(e) => setCashback(e.target.value)} placeholder="2" className="w-24 border border-edge bg-ink px-2.5 py-1.5 font-mono text-[13px] text-fg" />
+                  <span className="font-mono text-[13px] text-muted">%</span>
+                </div>
               </div>
               {Number(cashPaid) > 0 ? (
-                <span className="font-mono text-[12px] text-good">margin {money2(stagedValue - Number(cashPaid) + (Number(cashback) || 0))}</span>
+                <span className="font-mono text-[12px] text-good">
+                  margin {money2(stagedValue - Number(cashPaid) + (Number(cashback) || 0) / 100 * Number(cashPaid))}
+                  {Number(cashback) > 0 ? ` · ${money2((Number(cashback) || 0) / 100 * Number(cashPaid))} back` : ''}
+                </span>
               ) : null}
               <button className={btnAccent} onClick={save} disabled={busy}>
                 {busy ? 'Saving…' : '✓ Save to library'}
