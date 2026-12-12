@@ -400,7 +400,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
 
       <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-1 font-mono text-[13px] text-muted">
         <span>Order capacity: <b className="text-fg">{fleet.slots}</b></span>
-        <span>Fund capacity: <b className="text-good">{money(fleet.dollars)}</b> <span className="text-faint">({money(fleet.funds)} on accts · {money(fleet.reserve)} reserve)</span></span>
+        <span>Fund capacity: <b className="text-good">{money(fleet.dollars)}</b></span>
       </div>
 
       <ErrorNote message={error} />
