@@ -336,11 +336,11 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                 <th className={DS_TH}><span className={DS_TH_INNER}>Order</span></th>
                 <th className={DS_TH}><span className={DS_TH_INNER}>Account</span></th>
                 <th className={DS_TH}><span className={DS_TH_INNER}>Status</span></th>
+                <th className={DS_TH}><span className={DS_TH_INNER}>Cost</span></th>
                 <th className={DS_TH}><span className={DS_TH_INNER}>Item</span></th>
                 <th className={DS_TH}><span className={DS_TH_INNER}>Client</span></th>
-                <th className={DS_TH}><span className={DS_TH_INNER}>Timestamp</span></th>
                 <th className={DS_TH}><span className={DS_TH_INNER}>Amazon #</span></th>
-                <th className={DS_TH}><span className={DS_TH_INNER}>Cost</span></th>
+                <th className={DS_TH}><span className={DS_TH_INNER}>Status Timestamp</span></th>
                 <th className={DS_TH}><span className={DS_TH_INNER}>Placed</span></th>
                 <th className={DS_TH}><span className={DS_TH_INNER}>Actions</span></th>
               </tr>
@@ -412,6 +412,7 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                     {isUnfunded(o) ? (o.issue_reason ?? '').toLowerCase() : isWaiting(o) ? 'waiting for account' : needsHelp(o) ? 'help' : o.return_state === 'in_progress' ? 'return' : o.return_state === 'completed' ? 'returned' : o.needs_attention ? 'needs attention' : o.status}
                   </span>
                 </td>
+                <td className={`${DS_TD} whitespace-nowrap text-right font-mono tabular-nums`}>{money(total)}</td>
                 <td className={`${DS_TD} max-w-[280px]`} title={o.title ?? o.asin ?? ''}>
                   <div className="truncate">
                     {o.asin ? (
@@ -433,13 +434,12 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                   </div>
                 </td>
                 <td className={`${DS_TD} font-mono text-soft`}>{o.client_name ?? '—'}</td>
+                <td className={`${DS_TD} font-mono text-[11px] text-muted`}>{o.amazon_order_id ?? '—'}</td>
                 <td className={`${DS_TD} whitespace-nowrap font-mono text-[11px] text-muted`}>
                   {now && statusAt
                     ? `${new Date(statusAt).toLocaleDateString(undefined, { month: 'numeric', day: 'numeric' })} ${new Date(statusAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`
                     : '—'}
                 </td>
-                <td className={`${DS_TD} font-mono text-[11px] text-muted`}>{o.amazon_order_id ?? '—'}</td>
-                <td className={`${DS_TD} whitespace-nowrap text-right font-mono tabular-nums`}>{money(total)}</td>
                 <td className={`${DS_TD} whitespace-nowrap font-mono text-muted`}>
                   {now
                     ? `${new Date(o.placed_at ?? o.created_at ?? o.updated_at).toLocaleDateString(undefined, { month: 'numeric', day: 'numeric' })} ${new Date(o.placed_at ?? o.created_at ?? o.updated_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`
