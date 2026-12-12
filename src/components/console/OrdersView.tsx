@@ -636,6 +636,29 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                         resend as new order
                       </button>
                     ) : null}
+                    {o.status === 'issue' && !isUnfunded(o) ? (
+                      <button
+                        type="button"
+                        disabled={busy === o.id}
+                        title="Send this order to a different account/box right now and give it a fresh hour of retries."
+                        onClick={async () => {
+                          setBusy(o.id);
+                          setError('');
+                          try {
+                            const { error: rpcError } = await supabase.rpc('dd_ops_retry_new_box', { p_order: o.id });
+                            if (rpcError) setError(rpcError.message);
+                            await refresh();
+                          } catch {
+                            setError('That did not go through. Try again.');
+                          } finally {
+                            setBusy('');
+                          }
+                        }}
+                        className="border border-accent bg-raised px-3 py-1.5 font-mono text-[12px] text-accent hover:bg-accent hover:text-onaccent disabled:opacity-40"
+                      >
+                        retry on new box
+                      </button>
+                    ) : null}
                     {!o.return_state ? (
                       <button
                         type="button"

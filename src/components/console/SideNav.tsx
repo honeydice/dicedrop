@@ -16,13 +16,15 @@ const ITEMS = [
 
 export function SideNav() {
   const path = usePathname();
-  // Live count of orders that need attention — drives the red badge on the Orders item.
+  // Live counts that drive the red badges: orders needing attention, and flagged/stuck accounts.
   const { data: attention } = useLive<number>('dd_ops_attention_count', undefined, 0, '', 30000);
+  const { data: flaggedAccts } = useLive<number>('dd_ops_flagged_accounts_count', undefined, 0, '', 30000);
   return (
     <nav aria-label="Console" className="-mx-3 flex flex-row gap-1 overflow-x-auto px-3 [scrollbar-width:none] md:mx-0 md:flex-col md:overflow-visible md:px-0 [&::-webkit-scrollbar]:hidden">
       {ITEMS.map((item) => {
         const active = path === item.href || path.startsWith(item.href + '/');
-        const attn = item.href === '/orders' ? Number(attention) || 0 : 0;
+        const attn = item.href === '/orders' ? Number(attention) || 0 : item.href === '/accounts' ? Number(flaggedAccts) || 0 : 0;
+        const attnTitle = item.href === '/accounts' ? `${attn} account${attn === 1 ? '' : 's'} flagged or stuck` : `${attn} order${attn === 1 ? '' : 's'} need attention`;
         return (
           <Link
             key={item.href}
@@ -38,8 +40,8 @@ export function SideNav() {
               <span
                 className="ml-2 inline-flex min-w-[18px] items-center justify-center rounded-full px-1.5 text-[11px] font-bold leading-[18px] text-white"
                 style={{ background: '#dc2626' }}
-                title={`${attn} order${attn === 1 ? '' : 's'} need attention`}
-                aria-label={`${attn} orders need attention`}
+                title={attnTitle}
+                aria-label={attnTitle}
               >
                 {attn}
               </span>
