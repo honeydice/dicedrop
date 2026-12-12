@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { clearHold, createBrowsers, setAllWarmup, removeAccount, setOrdering, setAccountEngine, setAccountStage, setIpGate, setAccountIpGate, setIpTarget, requestIpCheck, getAccountPassword, getAccountEmailPassword, setAccountPassword, setAccountEmailPassword, getAllAccountLogs, type AllAccessLine, getAccountOrderSteps, type AccountOrderSteps, redeemCardTest, requestSignin, setWarmup, updateAccount, type AccountPatch, type Result } from '@/app/(console)/actions';
+import { clearHold, createBrowsers, setAllWarmup, removeAccount, setOrdering, setAccountEngine, setAccountStage, setIpGate, setAccountIpGate, setIpTarget, requestIpCheck, getAccountPassword, getAccountEmailPassword, setAccountPassword, setAccountEmailPassword, getAllAccountLogs, type AllAccessLine, getAccountOrderSteps, type AccountOrderSteps, redeemCardTest, requestSignin, setWarmup, updateAccount, setPrimeActive, checkAccountBalance, type AccountPatch, type Result } from '@/app/(console)/actions';
 import { cardLabel, money, timeAgo } from '@/lib/format';
 import type { OpsAccount, OpsAccounts, OpsDataUsage } from '@/lib/types';
 import { AccessHead, Badge, btn as laneBtn, btnAccent as laneBtnAccent, btnSq as btn, btnAccentSq as btnAccent, CHIP, type ChipTone, Dot, ErrorNote, fieldSq as field, sessionLabel, statusChipClasses, TONE } from './ui';
@@ -970,10 +970,34 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                         type="button"
                         className={btn}
                         disabled={busy || a.box_online !== true}
-                        title="Engine test: load one available library gift card onto this account and stop — no order is placed."
+                        title="Sign in to this account and load the lowest-denomination library gift card onto it — no order is placed."
                         onClick={() => void run(() => redeemCardTest(a.id))}
                       >
-                        + Add card test
+                        + Add Gift Card
+                      </button>
+                    ) : null}
+                    {(a.stage ?? 'live') !== 'archived' ? (
+                      <button
+                        type="button"
+                        className={a.prime_started_at ? btn : btnAccent}
+                        disabled={busy}
+                        title={a.prime_started_at
+                          ? 'Turn Prime tracking off for this account.'
+                          : 'Mark Prime active now (renewal in 30 days) and queue a balance read to catch the activation charge.'}
+                        onClick={() => void run(() => setPrimeActive(a.id, !a.prime_started_at))}
+                      >
+                        {a.prime_started_at ? 'Prime off' : 'Prime Activated'}
+                      </button>
+                    ) : null}
+                    {a.prime_started_at && (a.stage ?? 'live') !== 'archived' ? (
+                      <button
+                        type="button"
+                        className={btn}
+                        disabled={busy || a.box_online !== true}
+                        title="Sign in and read the live Amazon balance now (reconciles our records / catches a Prime charge)."
+                        onClick={() => void run(() => checkAccountBalance(a.id))}
+                      >
+                        Check balance
                       </button>
                     ) : null}
                     {a.box_online !== true ? <span className="font-mono text-xs text-muted">vps offline</span> : null}
