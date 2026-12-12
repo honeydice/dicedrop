@@ -22,6 +22,7 @@ type PrimeLedger = {
   this_month_spend: number;
   all_time_spend: number;
   reserved_now: number;
+  on_hold: number;
   active_count: number;
   due_7d: number;
   upcoming: PrimeUpcoming[];
@@ -149,6 +150,7 @@ export function OverviewView({ initial, initialError }: { initial: OpsOverview |
               <Tile label="This month" value={money(prime.this_month_spend)} hint="Prime charges MTD" />
               <Tile label="All-time" value={money(prime.all_time_spend)} hint="total Prime paid" />
               <Tile label="Reserved now" value={money(prime.reserved_now)} hint="fenced for Prime" />
+              <Tile label="On hold" value={money(prime.on_hold)} hint="trial holds, likely refunded" />
               <Tile label="Due in 7 days" value={money(prime.due_7d)} hint="upcoming renewals" />
             </section>
             <div className="grid gap-5 px-5 pb-5 pt-4 lg:grid-cols-2">
