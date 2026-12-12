@@ -123,6 +123,31 @@ export async function clientDeposit(clientId: string, amount: number, note?: str
   }
 }
 
+export interface OrderStep {
+  type: string;
+  detail: string | null;
+  at: string;
+  actor: string | null;
+}
+export interface AccountOrderSteps {
+  dd_number: string | null;
+  status?: string;
+  events: OrderStep[];
+}
+
+/** The step-by-step history of an account's most recent order (funding → … → ordered). */
+export async function getAccountOrderSteps(accountId: string): Promise<AccountOrderSteps | null> {
+  try {
+    const ctx = await operatorDb();
+    if (!ctx) return null;
+    const { data, error } = await ctx.db.rpc('dd_ops_account_order_events', { p_account: accountId });
+    if (error) return null;
+    return data as AccountOrderSteps;
+  } catch {
+    return null;
+  }
+}
+
 /** Admin: set a client's wallet balance to an exact value. */
 export async function setClientBalance(clientId: string, target: number): Promise<Result> {
   try {

@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { clearHold, createBrowsers, setAllWarmup, removeAccount, setOrdering, setAccountEngine, setAccountStage, setIpGate, setAccountIpGate, setIpTarget, requestIpCheck, getAccountPassword, getAccountEmailPassword, setAccountPassword, setAccountEmailPassword, getAllAccountLogs, type AllAccessLine, redeemCardTest, requestSignin, setWarmup, updateAccount, type AccountPatch, type Result } from '@/app/(console)/actions';
+import { clearHold, createBrowsers, setAllWarmup, removeAccount, setOrdering, setAccountEngine, setAccountStage, setIpGate, setAccountIpGate, setIpTarget, requestIpCheck, getAccountPassword, getAccountEmailPassword, setAccountPassword, setAccountEmailPassword, getAllAccountLogs, type AllAccessLine, getAccountOrderSteps, type AccountOrderSteps, redeemCardTest, requestSignin, setWarmup, updateAccount, type AccountPatch, type Result } from '@/app/(console)/actions';
 import { cardLabel, money, timeAgo } from '@/lib/format';
 import type { OpsAccount, OpsAccounts, OpsDataUsage } from '@/lib/types';
 import { AccessHead, Badge, btn as laneBtn, btnAccent as laneBtnAccent, btnSq as btn, btnAccentSq as btnAccent, CHIP, type ChipTone, Dot, ErrorNote, fieldSq as field, sessionLabel, statusChipClasses, TONE } from './ui';
@@ -186,6 +186,14 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
   const amzPwRef = useRef<Record<string, HTMLInputElement | null>>({});
   const emailPwRef = useRef<Record<string, HTMLInputElement | null>>({});
   const [allLogs, setAllLogs] = useState<{ reason: string; lines: AllAccessLine[] | null } | null>(null);
+  // Lazy-loaded order-steps timeline, keyed by account id (null data = loading).
+  const [steps, setSteps] = useState<{ id: string; data: AccountOrderSteps | null } | null>(null);
+  const loadSteps = async (accountId: string) => {
+    if (steps?.id === accountId) { setSteps(null); return; }
+    setSteps({ id: accountId, data: null });
+    const data = await getAccountOrderSteps(accountId);
+    setSteps({ id: accountId, data: data ?? { dd_number: null, events: [] } });
+  };
   const loadAllLogs = async (reason: string) => {
     setAllLogs({ reason, lines: null });
     const lines = await getAllAccountLogs(reason);
@@ -578,6 +586,8 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
           const paused = a.status === 'paused';
           const warming = isWarming(a);
           const stat = statusOf(a);
+          // "Working": actively doing a task (in-flight/transient blue states, or signed-in with a live order).
+          const working = stat.tone === 'accent' || (stat.tone === 'good' && !!a.current_order);
           const toggle = () => setOpen((prev) => { const n = new Set(prev); if (n.has(a.id)) n.delete(a.id); else n.add(a.id); return n; });
           return (
             <Fragment key={a.id}>
@@ -618,7 +628,11 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                 {/* Status */}
                 <td className={DS_TD}>
                   <span className="inline-flex items-center gap-2">
-                    <span className={`${CHIP} ${statusChipClasses(stat.tone)}`}>{stat.text}</span>
+                    {working ? (
+                      <span className="dd-working font-mono text-[12px] font-semibold" style={{ color: 'rgb(var(--accent))' }}>{stat.text}</span>
+                    ) : (
+                      <span className={`${CHIP} ${statusChipClasses(stat.tone)}`}>{stat.text}</span>
+                    )}
                     {a.current_order ? <span className="font-mono text-[11px] text-muted">{a.current_order}</span> : null}
                   </span>
                 </td>
@@ -704,6 +718,40 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                       <div className="font-mono text-[13px]" style={{ color: TONE.bad }}>{a.hold_reason}</div>
                     </div>
                   ) : null}
+                  {/* Order steps — drop down to scroll the latest order's progress (funding → … → ordered). */}
+                  <div className="mb-4 border border-line bg-ink">
+                    <button
+                      type="button"
+                      onClick={() => void loadSteps(a.id)}
+                      aria-expanded={steps?.id === a.id}
+                      className="flex w-full items-center justify-between px-3 py-2 font-mono text-[12px] text-soft hover:bg-raised/60"
+                    >
+                      <span className="font-bold uppercase tracking-wide">order steps{a.current_order ? ` · ${a.current_order}` : ''}</span>
+                      <span className="text-muted">{steps?.id === a.id ? '▴' : '▾'}</span>
+                    </button>
+                    {steps?.id === a.id ? (
+                      <div className="max-h-64 overflow-y-auto border-t border-divider px-3 py-2">
+                        {steps.data === null ? (
+                          <div className="font-mono text-[12px] text-muted">loading…</div>
+                        ) : steps.data.events.length === 0 ? (
+                          <div className="font-mono text-[12px] text-muted">{steps.data.dd_number ? 'no steps recorded yet' : 'no orders on this account yet'}</div>
+                        ) : (
+                          <>
+                            <div className="mb-1.5 font-mono text-[11px] text-muted">{steps.data.dd_number}{steps.data.status ? ` · ${steps.data.status}` : ''}</div>
+                            <ol className="space-y-1 font-mono text-[12px]">
+                              {steps.data.events.map((e, i) => (
+                                <li key={i} className="flex gap-2.5">
+                                  <span className="shrink-0 text-muted">{e.at ? new Date(e.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : ''}</span>
+                                  <span className="shrink-0 font-semibold text-accent">{e.type}</span>
+                                  <span className="min-w-0 break-all text-soft">{e.detail ?? ''}</span>
+                                </li>
+                              ))}
+                            </ol>
+                          </>
+                        )}
+                      </div>
+                    ) : null}
+                  </div>
                   {/* One row of controls: the ordering switch, one Actions menu, and the live browser link when it is open. */}
                   <div className="mb-4 flex flex-wrap items-center gap-2.5">
                     {(a.stage ?? 'live') === 'archived' ? (
