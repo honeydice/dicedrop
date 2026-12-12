@@ -803,6 +803,14 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                       <div className="font-mono text-[13px]" style={{ color: TONE.bad }}>{a.hold_reason}</div>
                     </div>
                   ) : null}
+                  {/* Live working bar — any worker action on this account (sign-in, add gift card, balance read, warm-up). */}
+                  {a.activity && a.activity_at && now && now - new Date(a.activity_at as string).getTime() < 180000 ? (
+                    <div className="mb-4 flex items-center gap-2.5 border px-3 py-2 font-mono text-[12px]" style={{ borderColor: 'rgb(var(--accent) / 0.4)', background: 'rgb(var(--accent) / 0.06)' }}>
+                      <span aria-hidden className="inline-block h-2 w-2 shrink-0 animate-pulse rounded-full" style={{ background: 'rgb(var(--accent))' }} />
+                      <span className="shrink-0 font-bold uppercase tracking-wide text-accent">working</span>
+                      <span className="dd-working min-w-0 flex-1 truncate text-soft">{a.activity}</span>
+                    </div>
+                  ) : null}
                   {/* Order steps — drop down to scroll the latest order's progress (funding → … → ordered). */}
                   <div className="mb-4 border border-line bg-ink">
                     <button

@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.70.0"
+VERSION = "0.71.0"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -1880,7 +1880,14 @@ def redeem_gift_card_job(job):
                 raise Stop("Could not find the claim-code box on the redeem page.")
             pause(0.6, 1.4)
             stage[0] = "applying the gift card"
-            if not safe_click(page, ["#gc-redemption-apply input", "#gc-redemption-apply", "input[name='Apply to your balance']", "input[type='submit'][aria-labelledby*='redemption']"]):
+            if not safe_click(page, [
+                "#gc-redemption-apply input", "#gc-redemption-apply", "#gc-redemption-apply-button",
+                "input[name='Apply to your balance']", "input[type='submit'][aria-labelledby*='redemption']",
+                "input[type='submit'][value*='Apply' i]", "[aria-label*='Apply to your balance' i]",
+                "form[action*='redeem' i] input[type='submit']", "form[action*='gc' i] input[type='submit']",
+                "span.a-button-inner input[type='submit']", "input.a-button-input[type='submit']",
+                "text=Apply to your balance", "text=Apply to Your Balance",
+            ]):
                 raise Stop("Could not find the Apply button on the redeem page.")
             pause(2.5, 4.5)
             try:
