@@ -85,10 +85,18 @@ function effStatus(o: OpsOrder): string {
 function isWaiting(o: OpsOrder): boolean {
   return o.status === 'pending' && o.run_note === 'Waiting for Account';
 }
+/** Amazon killed the order. The client is the only one who may re-send it — we never re-order it from
+ *  our end (the credit + wallet were already auto-refunded). Our own cancels do NOT match this. */
+function isAmazonCancelled(o: OpsOrder): boolean {
+  const r = (o.issue_reason ?? '').toLowerCase();
+  return r.startsWith('cancelled by amazon') || r.startsWith('canceled by amazon');
+}
 
 type Action = 'retry' | 'hold' | 'cancel';
 
 function allowed(o: OpsOrder, action: Action): boolean {
+  // Amazon-cancelled orders are the client's to re-send, never ours — no operator order-actions at all.
+  if (isAmazonCancelled(o)) return false;
   if (action === 'retry') return o.status === 'issue' || o.status === 'held' || o.status === 'cancelled' || o.stuck;
   if (action === 'hold') return o.status === 'pending' || o.status === 'issue';
   return o.status !== 'shipped' && o.status !== 'delivered' && o.status !== 'cancelled';
@@ -330,6 +338,7 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                 <th className={DS_TH}><span className={DS_TH_INNER}>Item</span></th>
                 <th className={DS_TH}><span className={DS_TH_INNER}>Account</span></th>
                 <th className={DS_TH}><span className={DS_TH_INNER}>Status</span></th>
+                <th className={DS_TH}><span className={DS_TH_INNER}>Timestamp</span></th>
                 <th className={DS_TH}><span className={DS_TH_INNER}>Amazon #</span></th>
                 <th className={DS_TH}><span className={DS_TH_INNER}>Cost</span></th>
                 <th className={DS_TH}><span className={DS_TH_INNER}>Placed</span></th>
@@ -423,21 +432,18 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                   >
                     {isUnfunded(o) ? (o.issue_reason ?? '').toLowerCase() : isWaiting(o) ? 'waiting for account' : needsHelp(o) ? 'help' : o.return_state === 'in_progress' ? 'return' : o.return_state === 'completed' ? 'returned' : o.needs_attention ? 'needs attention' : o.status}
                   </span>
-                  {now && statusAt ? (
-                    <div className="mt-0.5 whitespace-nowrap font-mono text-[10px] text-muted">
-                      {new Date(statusAt).toLocaleDateString(undefined, { month: 'numeric', day: 'numeric' })} {new Date(statusAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
-                    </div>
-                  ) : null}
+                </td>
+                <td className={`${DS_TD} whitespace-nowrap font-mono text-[11px] text-muted`}>
+                  {now && statusAt
+                    ? `${new Date(statusAt).toLocaleDateString(undefined, { month: 'numeric', day: 'numeric' })} ${new Date(statusAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`
+                    : '—'}
                 </td>
                 <td className={`${DS_TD} font-mono text-[11px] text-muted`}>{o.amazon_order_id ?? '—'}</td>
                 <td className={`${DS_TD} whitespace-nowrap text-right font-mono tabular-nums`}>{money(total)}</td>
                 <td className={`${DS_TD} whitespace-nowrap font-mono text-muted`}>
-                  {now ? (
-                    <div className="leading-tight">
-                      <div>{new Date(o.placed_at ?? o.created_at ?? o.updated_at).toLocaleDateString(undefined, { month: 'numeric', day: 'numeric' })}</div>
-                      <div className="text-[10px] text-soft">{new Date(o.placed_at ?? o.created_at ?? o.updated_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</div>
-                    </div>
-                  ) : ' '}
+                  {now
+                    ? `${new Date(o.placed_at ?? o.created_at ?? o.updated_at).toLocaleDateString(undefined, { month: 'numeric', day: 'numeric' })} ${new Date(o.placed_at ?? o.created_at ?? o.updated_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`
+                    : ' '}
                 </td>
                 <td className={`${DS_TD} whitespace-nowrap`} onClick={(e) => e.stopPropagation()}>
                   {(['retry', 'hold', 'cancel'] as Action[])
@@ -474,7 +480,7 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
 
               {isOpen ? (
                 <tr>
-                  <td colSpan={9} className="border-b border-line bg-panel/50 p-0">
+                  <td colSpan={10} className="border-b border-line bg-panel/50 p-0">
                     <div className="px-3 pb-4 pt-3 sm:px-5">
                   {o.issue_reason || o.run_note ? (
                     <div className="mb-3 border border-line">
@@ -561,6 +567,11 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                       </ol>
                     </div>
                   ) : null}
+                  {isAmazonCancelled(o) ? (
+                    <div className="mt-4 border border-edge bg-raised px-3 py-2 font-mono text-[12px] text-soft">
+                      Amazon cancelled this order. The client&apos;s credit and wallet were refunded automatically. Only the client can re-send it — there is no re-order from our end.
+                    </div>
+                  ) : null}
                   <div className="mt-4 flex flex-wrap items-center gap-2">
                     {o.snapshot_at ? (
                       <button
@@ -628,7 +639,7 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                         {a === 'cancel' && confirmCancel === o.id ? 'already bought · click again to cancel' : a}
                       </button>
                     ))}
-                    {o.status === 'cancelled' ? (
+                    {o.status === 'cancelled' && !isAmazonCancelled(o) ? (
                       <button
                         type="button"
                         disabled={busy === o.id}
@@ -655,7 +666,7 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                         resend as new order
                       </button>
                     ) : null}
-                    {(o.status === 'issue' && !isUnfunded(o)) || o.status === 'held' || o.status === 'cancelled' || isWaiting(o) ? (
+                    {!isAmazonCancelled(o) && ((o.status === 'issue' && !isUnfunded(o)) || o.status === 'held' || o.status === 'cancelled' || isWaiting(o)) ? (
                       <button
                         type="button"
                         disabled={busy === o.id}
@@ -741,7 +752,7 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
         })}
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="px-5 py-12 text-center font-mono text-[13px] text-muted">
+                  <td colSpan={10} className="px-5 py-12 text-center font-mono text-[13px] text-muted">
                     {data.orders.length === 0 ? 'no orders yet. they appear here the moment a client sends one.' : 'no orders match.'}
                   </td>
                 </tr>
