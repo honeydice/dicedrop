@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, useState } from 'react';
-import { clientDeposit, createClientRecord, createKey, getPulseLog, getSigningSecret, resendPulse, revokeKey, rotateKey, sendTestPulse, setClientAutoOrder, setClientBalance, setClientCredits, setClientStatus, setKeyWebhook, type PulseLine, type Result } from '@/app/(console)/actions';
+import { clientDeposit, createClientRecord, createKey, getPulseLog, getSigningSecret, grantCredits, resendPulse, revokeKey, rotateKey, sendTestPulse, setClientAutoOrder, setClientBalance, setClientCredits, setClientStatus, setKeyWebhook, type PulseLine, type Result } from '@/app/(console)/actions';
 import { money, timeAgo } from '@/lib/format';
 import type { OpsClient } from '@/lib/types';
 import { Badge, btnSq as btn, btnAccentSq as btnAccent, btnDangerSq as btnDanger, Card, CHIP, type ChipTone, Dot, ErrorNote, fieldSq as field, label, PageHead, statusChipClasses, TONE, when } from './ui';
@@ -37,6 +37,8 @@ export function ClientsView({ initial, initialError, baseUrl }: { initial: OpsCl
   const [pulses, setPulses] = useState<{ id: string; lines: PulseLine[] | null } | null>(null);
   const [depFor, setDepFor] = useState('');
   const [depAmt, setDepAmt] = useState('');
+  const [crBuyFor, setCrBuyFor] = useState('');
+  const [crBuyQty, setCrBuyQty] = useState('');
 
   const loadPulses = async (clientId: string) => {
     const lines = await getPulseLog(clientId);
@@ -213,6 +215,9 @@ const { order } = await res.json();   // order.id, order.status
                                 <button type="button" className={btn} onClick={() => { setDepFor(depFor === c.id ? '' : c.id); setDepAmt(''); }}>
                                   Make a payment
                                 </button>
+                                <button type="button" className={btn} onClick={() => { setCrBuyFor(crBuyFor === c.id ? '' : c.id); setCrBuyQty(''); }}>
+                                  Buy credits
+                                </button>
                                 <button
                                   type="button"
                                   className={btn}
@@ -243,6 +248,25 @@ const { order } = await res.json();   // order.id, order.status
                                     <input id={`dep-${c.id}`} type="number" min="0" step="0.01" value={depAmt} onChange={(e) => setDepAmt(e.target.value)} placeholder="1000.00" className={field} />
                                   </div>
                                   <button type="submit" disabled={busy || !(Number(depAmt) > 0)} className={btnAccent}>Add payment</button>
+                                </form>
+                              ) : null}
+
+                              {crBuyFor === c.id ? (
+                                <form
+                                  className="mb-4 flex flex-wrap items-end gap-3 border border-edge bg-ink px-4 py-3"
+                                  onSubmit={async (e) => {
+                                    e.preventDefault();
+                                    const qty = Math.trunc(Number(crBuyQty));
+                                    if (!Number.isFinite(qty) || qty <= 0) return;
+                                    const result = await run(() => grantCredits(c.id, qty, 'Credit purchase'));
+                                    if (result?.ok) { setCrBuyFor(''); setCrBuyQty(''); }
+                                  }}
+                                >
+                                  <div className="flex-1 basis-44">
+                                    <label htmlFor={`crbuy-${c.id}`} className={label}>Credits purchased (how many to add)</label>
+                                    <input id={`crbuy-${c.id}`} type="number" min="0" step="1" value={crBuyQty} onChange={(e) => setCrBuyQty(e.target.value)} placeholder="500" className={field} />
+                                  </div>
+                                  <button type="submit" disabled={busy || !(Math.trunc(Number(crBuyQty)) > 0)} className={btnAccent}>Add credits</button>
                                 </form>
                               ) : null}
 
