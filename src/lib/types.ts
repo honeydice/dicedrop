@@ -262,6 +262,14 @@ export interface OpsAccount {
   first_order_at?: string | null;
   /** When the most recent order was placed on this account (null = none placed yet). */
   last_order_at?: string | null;
+  /** Maturity tier: 0 warm-up (no first order), 1/2/3 by clean-order volume. */
+  tier?: number;
+  /** When true, the tier and its caps are pinned manually and auto-progression won't touch them. */
+  tier_locked?: boolean;
+  /** Per-order price ceiling set by the tier (null = any price). */
+  price_max?: number | null;
+  /** Count of clean orders (ordered/shipped/delivered) — drives tier progression. */
+  clean_orders?: number;
   /** All-time amount spent (sum of buy_cost) on this account. */
   spent_total: number;
   /** All-time count of orders on this account that have a return (in progress or completed). */

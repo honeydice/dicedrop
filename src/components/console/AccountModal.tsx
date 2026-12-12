@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { cardStatus, clearCardDetails, listProxies, saveAccount, saveCardDetails, type AccountForm, type CardDetails } from '@/app/(console)/actions';
+import { cardStatus, clearCardDetails, listProxies, saveAccount, saveCardDetails, setAccountTier, type AccountForm, type CardDetails } from '@/app/(console)/actions';
 import type { OpsAccount, OpsAccounts, OpsProxy } from '@/lib/types';
 import { btn, btnAccent, Dot, ErrorNote, field, label, TONE } from './ui';
 
@@ -67,6 +67,8 @@ export function AccountModal({ account, data, onClose, onSaved, defaultStage }: 
   const [card, setCard] = useState<CardDetails>(BLANK_CARD);
   const [cardSaved, setCardSaved] = useState<{ set: boolean; set_at: string | null }>({ set: false, set_at: null });
   const [cardNote, setCardNote] = useState('');
+  const [tierLocked, setTierLocked] = useState(account?.tier_locked ?? false);
+  const [tierBusy, setTierBusy] = useState(false);
 
   useEffect(() => {
     if (!account) return;
@@ -139,7 +141,7 @@ export function AccountModal({ account, data, onClose, onSaved, defaultStage }: 
     setError('');
     try {
       // A brand-new account created from the Warm up tab starts in the warm-up lane (browse-only).
-      const result = await saveAccount(account?.id ?? null, account ? form : { ...form, stage: defaultStage ?? 'live' });
+      const result = await saveAccount(account?.id ?? null, account ? form : { ...form, stage: defaultStage ?? 'warmup' });
       if (!result.ok) {
         setError(result.error);
         return;
@@ -449,6 +451,43 @@ export function AccountModal({ account, data, onClose, onSaved, defaultStage }: 
 
             {tab === 'settings' ? (
               <div className="grid gap-4 sm:grid-cols-3">
+                {account ? (
+                  <div className="rounded-lg border border-edge bg-ink px-4 py-3 sm:col-span-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <div className="font-mono text-[11px] uppercase tracking-wide text-muted">Maturity tier</div>
+                        <div className="mt-1 font-mono text-[14px] text-fg">
+                          {(() => {
+                            const t = account.tier ?? 0;
+                            const name = t >= 3 ? 'T3 · Mature' : t === 2 ? 'T2 · Established' : t === 1 ? 'T1 · Warm' : 'T0 · Warm-up';
+                            const next = t >= 3 ? null : t === 2 ? 24 : t === 1 ? 8 : 1;
+                            return <>{name}{next != null ? <span className="text-muted"> · {account.clean_orders ?? 0}/{next} clean orders to next</span> : <span className="text-muted"> · top tier</span>}</>;
+                          })()}
+                        </div>
+                        <div className="mt-1 text-[12px] text-muted">Tier sets this account&apos;s caps &amp; price ceiling automatically{tierLocked ? ' — locked to manual caps' : ''}.</div>
+                      </div>
+                      <label className="flex cursor-pointer items-center gap-2 font-mono text-[13px] text-soft">
+                        <input
+                          type="checkbox"
+                          checked={tierLocked}
+                          disabled={tierBusy}
+                          className="h-5 w-5 accent-[rgb(var(--accent))]"
+                          onChange={async (e) => {
+                            const nextLocked = e.target.checked;
+                            setTierBusy(true);
+                            try {
+                              const r = await setAccountTier(account.id, nextLocked ? (account.tier ?? 0) : null, nextLocked);
+                              if (r.ok) setTierLocked(nextLocked);
+                            } finally {
+                              setTierBusy(false);
+                            }
+                          }}
+                        />
+                        Lock tier
+                      </label>
+                    </div>
+                  </div>
+                ) : null}
                 <div>
                   <label htmlFor="am-max" className={label}>
                     Max pending orders

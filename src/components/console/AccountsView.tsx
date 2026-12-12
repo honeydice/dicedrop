@@ -84,6 +84,17 @@ function statusOf(a: OpsAccount, now: number): { text: string; tone: ChipTone } 
   return { text: 'Active', tone: 'good' };
 }
 
+// Maturity tier chip. Tier 0 splits into "browser" (no login yet) vs "T0" (login added, no first order).
+const TIER_NEXT: Record<number, number | null> = { 0: 1, 1: 8, 2: 24, 3: null };
+function tierInfo(a: OpsAccount): { label: string; tone: ChipTone } {
+  const t = a.tier ?? 0;
+  if (t >= 3) return { label: 'T3', tone: 'good' };
+  if (t === 2) return { label: 'T2', tone: 'accent' };
+  if (t === 1) return { label: 'T1', tone: 'muted' };
+  const hasLogin = !!a.password_set || (!!a.login_email && a.login_email !== '(not set yet)');
+  return hasLogin ? { label: 'T0', tone: 'warn' } : { label: 'browser', tone: 'muted' };
+}
+
 const TONE_COLOR: Record<ChipTone, string> = { good: TONE.good, warn: TONE.warn, bad: TONE.bad, accent: 'rgb(var(--accent))', muted: TONE.muted, violet: 'rgb(var(--violet))', pink: 'rgb(var(--pink))' };
 
 function warmupLeft(a: OpsAccount): string {
@@ -369,9 +380,12 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
         title="Accounts"
         meta={`${counts.active} of ${counts.all} active`}
         stats={[
-          { label: 'Active', value: `${counts.active} / ${counts.all}`, tone: counts.active > 0 ? 'good' : undefined },
-          { label: 'Need attention', value: String(counts.issue + counts.flagged), tone: counts.issue + counts.flagged > 0 ? 'bad' : undefined },
-          { label: 'Orders today', value: `${ordersToday} / ${capacity}` },
+          { label: 'Active', value: String(fleet.active), tone: fleet.active > 0 ? 'good' : undefined },
+          { label: 'Active · Paused', value: String(fleet.paused), tone: fleet.paused > 0 ? 'warn' : undefined },
+          { label: 'Cooldown', value: String(fleet.cooldown), tone: fleet.cooldown > 0 ? 'accent' : undefined },
+          { label: 'Orders off', value: String(fleet.ordersOff) },
+          { label: 'Warm-up', value: String(fleet.warmup) },
+          { label: 'Flagged', value: String(fleet.flagged), tone: fleet.flagged > 0 ? 'bad' : undefined },
         ]}
       >
         <div className="flex items-center gap-2">
@@ -384,30 +398,9 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
         </div>
       </AccessHead>
 
-      <div className="mb-4 flex flex-wrap items-stretch gap-2">
-        {([
-          ['Active', fleet.active, TONE.good],
-          ['Active · Paused', fleet.paused, TONE.warn],
-          ['Cooldown', fleet.cooldown, 'rgb(var(--accent))'],
-          ['Orders off', fleet.ordersOff, 'rgb(var(--muted))'],
-          ['Warm-up', fleet.warmup, '#c4b5fd'],
-          ['Flagged', fleet.flagged, TONE.bad],
-        ] as [string, number, string][]).map(([label, value, color]) => (
-          <div key={label} className="flex min-w-[112px] flex-1 items-center gap-2 border border-line bg-panel px-3 py-2">
-            <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: color }} />
-            <span className="font-mono text-[11px] uppercase tracking-wide text-muted">{label}</span>
-            <span className="ml-auto font-mono text-[15px] font-bold text-fg">{value}</span>
-          </div>
-        ))}
-        <div className="flex min-w-[120px] flex-1 flex-col justify-center border border-edge bg-raised px-3 py-2">
-          <span className="font-mono text-[11px] uppercase tracking-wide text-muted">Order capacity</span>
-          <span className="font-mono text-[15px] font-bold text-fg">{fleet.slots} slot{fleet.slots === 1 ? '' : 's'}</span>
-        </div>
-        <div className="flex min-w-[150px] flex-1 flex-col justify-center border border-edge bg-raised px-3 py-2">
-          <span className="font-mono text-[11px] uppercase tracking-wide text-muted">$ capacity</span>
-          <span className="font-mono text-[15px] font-bold" style={{ color: TONE.good }}>{money(fleet.dollars)}</span>
-          <span className="font-mono text-[10px] text-faint">{money(fleet.funds)} on accts · {money(fleet.reserve)} reserve</span>
-        </div>
+      <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-1 font-mono text-[13px] text-muted">
+        <span>Order capacity: <b className="text-fg">{fleet.slots}</b></span>
+        <span>Fund capacity: <b className="text-good">{money(fleet.dollars)}</b> <span className="text-faint">({money(fleet.funds)} on accts · {money(fleet.reserve)} reserve)</span></span>
       </div>
 
       <ErrorNote message={error} />
@@ -417,7 +410,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
           key={editId || 'new'}
           account={data.accounts.find((x) => x.id === editId) ?? null}
           data={data}
-          defaultStage={view === 'warmup' ? 'warmup' : 'live'}
+          defaultStage="warmup"
           onClose={() => {
             setAdding(false);
             setEditId('');
@@ -644,6 +637,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                       <tr>
                         <th className={DS_TH}><span className={DS_TH_INNER}>Account</span></th>
                         <th className={DS_TH}><span className={DS_TH_INNER}>Status</span></th>
+                        <th className={DS_TH}><span className={DS_TH_INNER}>Tier</span></th>
                         <th className={DS_TH}><span className={DS_TH_INNER}>Box</span></th>
                         <th className={DS_TH}><span className={DS_TH_INNER}>Email</span></th>
                         <th className={DS_TH}><span className={`${DS_TH_INNER} text-right`}>Today</span></th>
@@ -711,6 +705,21 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                     )}
                     {a.current_order ? <span className="font-mono text-[11px] text-muted">{a.current_order}</span> : null}
                   </span>
+                </td>
+                {/* Tier */}
+                <td className={DS_TD}>
+                  {(() => {
+                    const ti = tierInfo(a);
+                    const next = TIER_NEXT[a.tier ?? 0];
+                    return (
+                      <span
+                        className={`${CHIP} ${statusChipClasses(ti.tone)}`}
+                        title={a.tier_locked ? 'Tier locked — manual caps' : next != null ? `${a.clean_orders ?? 0} / ${next} clean orders to next tier` : `${a.clean_orders ?? 0} clean orders`}
+                      >
+                        {ti.label}{a.tier_locked ? ' 🔒' : ''}
+                      </span>
+                    );
+                  })()}
                 </td>
                 {/* Box */}
                 <td className={DS_TD}>
@@ -786,7 +795,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
 
               {isOpen ? (
                 <tr>
-                  <td colSpan={8} className="border-b border-line bg-raised/30 p-0">
+                  <td colSpan={9} className="border-b border-line bg-raised/30 p-0">
                 <div className="px-3 py-4 sm:px-6 sm:py-5">
                   {a.hold_reason ? (
                     <div className="mb-4 border px-3 py-2.5" style={{ borderColor: TONE.bad, background: 'rgba(255,120,120,0.08)' }}>
@@ -1212,7 +1221,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
         })}
         {rows.length === 0 ? (
           <tr>
-            <td colSpan={8} className="px-5 py-12 text-center font-mono text-[13px] text-muted">
+            <td colSpan={9} className="px-5 py-12 text-center font-mono text-[13px] text-muted">
               {data.accounts.length === 0 ? 'no accounts yet. add your first one with Add account.' : 'no accounts in this view.'}
             </td>
           </tr>
@@ -1270,6 +1279,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                       <tr>
                         <th className={DS_TH}><span className={DS_TH_INNER}>Account</span></th>
                         <th className={DS_TH}><span className={DS_TH_INNER}>Email</span></th>
+                        <th className={DS_TH}><span className={DS_TH_INNER}>Tier</span></th>
                         <th className={DS_TH}><span className={`${DS_TH_INNER} text-right`}>Avg orders/day</span></th>
                         <th className={DS_TH}><span className={`${DS_TH_INNER} text-right`}>Total orders</span></th>
                         <th className={DS_TH}><span className={`${DS_TH_INNER} text-right`}>Total spent</span></th>
@@ -1286,6 +1296,10 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                           <tr key={a.id} className="bg-ink even:bg-panel/40 hover:bg-raised">
                             <td className={`${DS_TD} font-mono font-medium text-fg`}>{a.label}</td>
                             <td className={`${DS_TD} font-mono text-muted`}>{a.login_email ?? '—'}</td>
+                            <td className={DS_TD}>
+                              {(() => { const ti = tierInfo(a); const next = TIER_NEXT[a.tier ?? 0];
+                                return <span className={`${CHIP} ${statusChipClasses(ti.tone)}`} title={next != null ? `${a.clean_orders ?? 0} / ${next} to next tier` : 'top tier'}>{ti.label}{next != null ? <span className="ml-1 text-muted">{a.clean_orders ?? 0}/{next}</span> : null}</span>; })()}
+                            </td>
                             <td className={`${DS_TD} text-right font-mono text-fg`}>{avgPerDay(a).toFixed(1)}</td>
                             <td className={`${DS_TD} text-right font-mono text-fg`}>{a.orders_total}</td>
                             <td className={`${DS_TD} text-right font-mono text-fg`}>{money(Number(a.spent_total))}</td>
@@ -1314,6 +1328,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                     <tfoot>
                       <tr>
                         <td className={`${DS_TD} font-mono font-medium text-muted`}>{live.length} accounts</td>
+                        <td className={DS_TD} />
                         <td className={DS_TD} />
                         <td className={DS_TD} />
                         <td className={`${DS_TD} text-right font-mono text-fg`}>{totalOrders}</td>

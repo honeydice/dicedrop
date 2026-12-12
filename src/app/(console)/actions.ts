@@ -123,6 +123,18 @@ export async function clientDeposit(clientId: string, amount: number, note?: str
   }
 }
 
+/** Lock an account's tier (pins its caps; auto-progression won't touch it) or unlock it (resumes auto). */
+export async function setAccountTier(accountId: string, tier: number | null, locked: boolean): Promise<Result> {
+  try {
+    const ctx = await operatorDb();
+    if (!ctx) return DENIED;
+    const { error } = await ctx.db.rpc('dd_ops_set_account_tier', { p_account: accountId, p_tier: tier, p_lock: locked });
+    return done(error);
+  } catch {
+    return FAILED;
+  }
+}
+
 export interface OrderStep {
   type: string;
   detail: string | null;
