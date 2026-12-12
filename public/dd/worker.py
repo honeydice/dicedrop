@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.64.0"
+VERSION = "0.65.0"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -6233,6 +6233,15 @@ def cart_only_job(job):
                 stage[0] = "placing the order"
                 progress(note="placing the order · total $" + format(totals["total"], ".2f"))
                 stop_if_cancelled("final review")
+                # FINAL FUNDS CHECK: the real cost (items+tax+shipping) can top the estimate once tax and
+                # shipping are in. Ask DiceDrop whether the client's wallet still covers it; if not, do NOT
+                # place — the order is marked insufficient funds and the gift card stays on the account.
+                try:
+                    _fc = call("/api/worker/v1/orders/" + order_id + "/progress", {"funds_check": True, "checkout": totals})
+                except Exception:
+                    _fc = None
+                if isinstance(_fc, dict) and _fc.get("reject"):
+                    raise Stop("Insufficient funds")
                 if decline_prime(page):
                     progress(note="declined the Prime offer")
                     settle(page)
