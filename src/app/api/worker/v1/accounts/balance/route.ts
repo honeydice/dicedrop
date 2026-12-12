@@ -26,10 +26,12 @@ export async function POST(req: Request) {
       return apiError(422, 'missing_fields', 'Send "account_label" and a numeric "balance".');
     }
 
+    const activity = Array.isArray(body.activity) ? body.activity : [];
     const { data, error } = await auth.db.rpc('dd_worker_balance_report', {
       p_token: auth.key,
       p_account_label: label,
       p_balance: balance,
+      p_activity: activity,
     });
     if (error) return fromDbError(error);
     return NextResponse.json(data, { headers: { 'Cache-Control': 'no-store' } });

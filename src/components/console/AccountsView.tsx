@@ -995,6 +995,9 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                           ['address', a.exit_ip_info ? a.exit_ip_info.replace(/^AS\d+\s+/, '').split(' · ').slice(0, 2).join(' · ') : a.exit_ip ?? (a.engine === 'multilogin' ? 'from the Multilogin profile' : a.proxy_label ?? 'no proxy')],
                           ['card', a.card_bank ? cardLabel(a.card_bank, a.card_last4) : 'none'],
                           ['password · two-step', `${a.password_set ? 'saved' : 'not set'} · ${a.totp_enabled ? 'on' : 'off'}`],
+                          ['prime', a.prime_started_at
+                            ? `active · added ${new Date(a.prime_started_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}${a.prime_renews_at ? ` · next charge ${new Date(a.prime_renews_at + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}` : ''}${Number(a.prime_reserve) > 0 ? ` · $${Number(a.prime_reserve).toFixed(2)} reserved` : ''}`
+                            : 'off'],
                         ]}
                       />
                       <div className="mt-4 space-y-3 border-t border-divider pt-3">

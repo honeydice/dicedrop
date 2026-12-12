@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.69.0"
+VERSION = "0.70.0"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -1789,15 +1789,17 @@ def sign_in_job(label):
 # touches the cart or checkout, so it is safe to run on its own ("Add card test" in the console).
 
 GC_REDEEM_PAGE = "https://www.amazon.com/gc/redeem"
+# One URL that shows the balance + "Amazon Balance Activity" table on BOTH account UI styles.
+GC_BALANCE_PAGE = "https://www.amazon.com/gp/css/gc/balance?ref_=ya_d_c_gc"
 
 
 def read_gc_balance(page):
-    """Reads the current Amazon gift-card balance off the redeem / wallet page, or None."""
+    """Reads the current Amazon gift-card balance off the balance / redeem / wallet page, or None."""
     try:
         txt = page.inner_text("body")
     except Exception:
         return None
-    for pattern in (r"Gift Card Balance:\s*\$([0-9,]+\.[0-9]{2})", r"\$([0-9,]+\.[0-9]{2})\s*available"):
+    for pattern in (r"Your Amazon Balance:\s*\$([0-9,]+\.[0-9]{2})", r"Gift Card Balance:\s*\$([0-9,]+\.[0-9]{2})", r"\$([0-9,]+\.[0-9]{2})\s*available"):
         found = re.search(pattern, txt)
         if found:
             try:
@@ -1805,6 +1807,45 @@ def read_gc_balance(page):
             except Exception:
                 pass
     return None
+
+
+def read_gc_activity(page):
+    """Reads the 'Amazon Balance Activity' table into a list of {date, description, amount}. Newest first.
+    Amount is signed (a debit like -$10.68 is negative). Best-effort — returns [] on any trouble."""
+    try:
+        rows = page.evaluate(
+            """() => {
+              const out = [];
+              for (const t of document.querySelectorAll('table')) {
+                const head = (t.innerText || '').toLowerCase();
+                if (!head.includes('closing balance') && !head.includes('description')) continue;
+                for (const tr of t.querySelectorAll('tr')) {
+                  const tds = tr.querySelectorAll('td');
+                  if (tds.length < 3) continue;
+                  out.push(Array.from(tds).map((td) => (td.innerText || '').replace(/\\s+/g, ' ').trim()));
+                }
+              }
+              return out.slice(0, 40);
+            }"""
+        )
+    except Exception:
+        return []
+    acts = []
+    for cells in rows or []:
+        if len(cells) < 3:
+            continue
+        amt_cell = cells[2]
+        m = re.search(r"\$([0-9,]+\.[0-9]{2})", amt_cell)
+        if not m:
+            continue
+        try:
+            val = float(m.group(1).replace(",", ""))
+        except Exception:
+            continue
+        if "-" in amt_cell.split("$")[0]:
+            val = -val
+        acts.append({"date": cells[0][:40], "description": cells[1][:200], "amount": val})
+    return acts
 
 
 def redeem_gift_card_job(job):
@@ -1888,10 +1929,11 @@ def balance_check_job(job):
         if not st or st[0] != "signed_in":
             raise Stop("Could not sign in to read the balance" + ((": " + st[1]) if st and len(st) > 1 and st[1] else "."))
         stage[0] = "reading the gift-card balance"
-        page.goto(GC_REDEEM_PAGE, wait_until="domcontentloaded", timeout=90000)
+        page.goto(GC_BALANCE_PAGE, wait_until="domcontentloaded", timeout=90000)
         pause(1.5, 3.0)
         bal = read_gc_balance(page)
-        return {"ok": bal is not None, "balance": bal}
+        acts = read_gc_activity(page)
+        return {"ok": bal is not None, "balance": bal, "activity": acts}
 
     try:
         current_job["text"] = "reading the balance on " + label
@@ -1901,7 +1943,7 @@ def balance_check_job(job):
             summary=lambda r, e: (bool(r and r.get("ok")), ("balance " + str(r.get("balance")) if (r and r.get("ok")) else (e or "balance read failed"))))
         if result and result.get("balance") is not None:
             try:
-                call("/api/worker/v1/accounts/balance", {"account_label": label, "balance": result.get("balance")})
+                call("/api/worker/v1/accounts/balance", {"account_label": label, "balance": result.get("balance"), "activity": result.get("activity") or []})
             except Exception as failure:
                 log("could not report the balance for " + label + ": " + str(failure)[:160])
             report(label, note="balance read", error="")
