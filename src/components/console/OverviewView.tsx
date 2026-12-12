@@ -13,7 +13,7 @@ function wait(minutes: number | null): string {
   return `oldest: ${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 }
 
-type RevSide = { deposits: number; credit_sales: number; card_margin: number; gross: number; net: number };
+type RevSide = { deposits: number; credit_sales: number; card_margin: number; unrealized: number; gross: number; net: number };
 type RevenueBlock = { today: RevSide; all: RevSide };
 type PrimeEntry = { account: string; kind: string; amount: number; note: string; at: string };
 type PrimeUpcoming = { account: string; renews_at: string; days_until: number; reserved: number; est_amount: number };
@@ -126,7 +126,8 @@ export function OverviewView({ initial, initialError }: { initial: OpsOverview |
           <section aria-label="Revenue" className="mb-5 flex flex-wrap gap-3">
             <Tile label="Gross to date" value={money(Number(rev.all.gross))} hint={`${money(Number(rev.today.gross))} today`} />
             <Tile label="Credit sales" value={money(Number(rev.all.credit_sales))} hint="service revenue" />
-            <Tile label="Card margin" value={money(Number(rev.all.card_margin))} hint="on card flips" />
+            <Tile label="Card margin" value={money(Number(rev.all.card_margin))} hint="realized · cashback + used cards" />
+            <Tile label="Unrealized" value={money(Number(rev.all.unrealized))} hint="spread locked in unused cards" />
             <Tile label="Net to date" value={money(Number(rev.all.net))} hint={`${money(Number(rev.today.net))} today`} tone="good" />
           </section>
         </>
