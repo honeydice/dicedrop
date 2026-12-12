@@ -70,6 +70,15 @@ function needsHelp(o: OpsOrder): boolean {
   return o.status === 'issue' && o.issue_reason === 'Human check';
 }
 
+/** A client-billing rejection (not an operational issue): show it grey, keep it out of the red Issues view. */
+function isUnfunded(o: OpsOrder): boolean {
+  return o.status === 'issue' && (o.issue_reason === 'Insufficient funds' || o.issue_reason === 'Insufficient credits');
+}
+/** The status a row is filtered/counted under — billing rejections sit apart from real issues. */
+function effStatus(o: OpsOrder): string {
+  return isUnfunded(o) ? 'unfunded' : o.status;
+}
+
 type Action = 'retry' | 'hold' | 'cancel';
 
 function allowed(o: OpsOrder, action: Action): boolean {
@@ -145,7 +154,7 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
   // Hidden orders leave the queue unless "Hidden" is on. They are never deleted, just tucked away.
   const hiddenCount = useMemo(() => matched.filter((o) => o.hidden_at).length, [matched]);
   const searched = useMemo(() => matched.filter((o) => (showHidden ? !!o.hidden_at : !o.hidden_at)), [matched, showHidden]);
-  const rows = useMemo(() => searched.filter((o) => tab === 'all' || o.status === tab), [searched, tab]);
+  const rows = useMemo(() => searched.filter((o) => tab === 'all' || effStatus(o) === tab), [searched, tab]);
   const { shown, pager } = usePaged(rows, tab, 50);
 
   // Recheck: where the VPS is, read every 3 seconds until it is done (10 minutes at most).
@@ -270,7 +279,7 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
       <div role="tablist" aria-label="Order status" className="-mx-3 mb-4 flex gap-1 overflow-x-auto border-b border-line px-3 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden">
         {TABS.map((t) => {
           const selected = tab === t.id;
-          const count = searched.filter((o) => t.id === 'all' || o.status === t.id).length;
+          const count = searched.filter((o) => t.id === 'all' || effStatus(o) === t.id).length;
           return (
             <button
               key={t.id}
@@ -322,7 +331,7 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
             </thead>
             <tbody>
         {shown.map((o) => {
-          const look = LOOK[o.status] ?? LOOK.pending;
+          const look = isUnfunded(o) ? { fg: 'rgb(var(--muted))', bg: 'rgb(var(--line))' } : (LOOK[o.status] ?? LOOK.pending);
           const isOpen = open === o.id;
           const fresh = now !== null && now - new Date(o.updated_at).getTime() < 60000;
           const total = o.buy_cost ?? o.checkout?.total ?? null;
@@ -376,17 +385,19 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                 <td className={DS_TD}>
                   <span
                     className={`${CHIP} ${statusChipClasses(
-                      needsHelp(o) || o.return_state === 'in_progress'
-                        ? 'warn'
-                        : o.return_state === 'completed'
-                          ? 'good'
-                          : o.needs_attention
-                            ? 'bad'
-                            : STATUS_TONE[o.status] ?? 'muted',
+                      isUnfunded(o)
+                        ? 'muted'
+                        : needsHelp(o) || o.return_state === 'in_progress'
+                          ? 'warn'
+                          : o.return_state === 'completed'
+                            ? 'good'
+                            : o.needs_attention
+                              ? 'bad'
+                              : STATUS_TONE[o.status] ?? 'muted',
                     )}`}
-                    title={[o.needs_attention && !needsHelp(o) ? o.attention_reason ?? 'Needs attention' : o.return_state === 'in_progress' ? 'Return in progress — DiceDrop is watching Amazon' : o.return_state === 'completed' ? 'Return received / refunded' : note].filter(Boolean).join('')}
+                    title={[isUnfunded(o) ? 'Client needs to fund their account — nothing will order until they do' : o.needs_attention && !needsHelp(o) ? o.attention_reason ?? 'Needs attention' : o.return_state === 'in_progress' ? 'Return in progress — DiceDrop is watching Amazon' : o.return_state === 'completed' ? 'Return received / refunded' : note].filter(Boolean).join('')}
                   >
-                    {needsHelp(o) ? 'help' : o.return_state === 'in_progress' ? 'return' : o.return_state === 'completed' ? 'returned' : o.needs_attention ? 'needs attention' : o.status}
+                    {isUnfunded(o) ? (o.issue_reason ?? '').toLowerCase() : needsHelp(o) ? 'help' : o.return_state === 'in_progress' ? 'return' : o.return_state === 'completed' ? 'returned' : o.needs_attention ? 'needs attention' : o.status}
                   </span>
                 </td>
                 <td className={`${DS_TD} font-mono text-[11px] text-muted`}>{o.amazon_order_id ?? '—'}</td>
@@ -436,7 +447,7 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                       <div className="border-b border-edge bg-panel px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wide text-soft shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
                         Status
                       </div>
-                      <div className="whitespace-pre-wrap break-words px-2.5 py-2 font-mono text-[13px]" style={{ color: o.status === 'issue' ? '#ef4444' : undefined }}>
+                      <div className="whitespace-pre-wrap break-words px-2.5 py-2 font-mono text-[13px]" style={{ color: o.status === 'issue' && !isUnfunded(o) ? '#ef4444' : undefined }}>
                         {o.issue_reason || o.run_note}
                       </div>
                     </div>
