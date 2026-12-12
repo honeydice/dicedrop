@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.66.0"
+VERSION = "0.67.0"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -5854,13 +5854,21 @@ def live_session(page, secrets, label, view, announce, until=None, idle_minutes=
 
 
 def human_check(page):
-    """Amazon's "prove you are a person" page ("Check the box to continue. I am human"). The worker never answers it itself."""
+    """A REAL Amazon "prove you are a person" checkpoint — identified by the checkpoint URL or an actual
+    challenge element on the page (checkbox / captcha), never by loose page text. Matching on text alone
+    (e.g. the phrase "I am human" appearing anywhere) falsely flagged ordinary signed-in pages."""
     try:
         address = page.url.lower()
-        if "/checkpoint" in address or "/errors/validatecaptcha" in address:
+        if "/checkpoint" in address or "/errors/validatecaptcha" in address or "/ap/cvf" in address:
             return True
-        words = page_words(page, 500).lower()
-        return "i am human" in words or "check the box to continue" in words or "enter the characters you see" in words
+        # A genuine challenge element on the page.
+        if visible(page, "input#continueCheck, input[name='continueCheck'], form[action*='checkpoint'] input[type='checkbox'], #checkpoint input[type='checkbox'], #captchacharacters, form[action*='validateCaptcha'] input, iframe[src*='captcha']"):
+            return True
+        # Exact checkpoint instruction as a last resort — but never on a clearly signed-in page.
+        words = page_words(page, 400).lower()
+        if "check the box to continue" in words and "your orders" not in words and "hello, " not in words:
+            return True
+        return False
     except Exception:
         return False
 
