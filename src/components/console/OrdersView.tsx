@@ -9,7 +9,7 @@ import { AccessHead, Badge, Card, CHIP, type ChipTone, ErrorNote, fieldSq, statu
 const STATUS_TONE: Record<string, ChipTone> = {
   pending: 'pink',
   funding: 'warn',
-  ordering: 'accent',
+  ordering: 'warn',
   ordered: 'accent',
   shipped: 'violet',
   delivered: 'good',
@@ -50,7 +50,7 @@ const PILL: Record<string, { bg: string; fg: string }> = {
 const TABS: { id: TabId; label: string; dot: string }[] = [
   { id: 'all', label: 'All', dot: 'var(--st-all-fg)' },
   { id: 'pending', label: 'Pending', dot: PILL.pending.bg },
-  { id: 'waiting', label: 'Waiting', dot: '#fbbf24' },
+  { id: 'waiting', label: 'Waiting', dot: PILL.pending.bg },
   { id: 'ordering', label: 'Ordering', dot: PILL.ordering.bg },
   { id: 'ordered', label: 'Ordered', dot: PILL.ordered.bg },
   { id: 'shipped', label: 'Shipped', dot: PILL.shipped.bg },
@@ -401,7 +401,7 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                       isUnfunded(o)
                         ? 'muted'
                         : isWaiting(o)
-                          ? 'warn'
+                          ? 'pink'
                           : needsHelp(o) || o.return_state === 'in_progress'
                             ? 'warn'
                             : o.return_state === 'completed'
