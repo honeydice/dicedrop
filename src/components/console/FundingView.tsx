@@ -57,6 +57,8 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
   const { data, error, supabase, refresh } = useLive<OpsCards>('dd_ops_cards', undefined, initial, initialError);
   const fileRef = useRef<HTMLInputElement>(null);
   const [staged, setStaged] = useState<Parsed | null>(null);
+  const [cashPaid, setCashPaid] = useState('');
+  const [cashback, setCashback] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; tone: 'ok' | 'warn' } | null>(null);
   const [revealed, setRevealed] = useState<Record<string, string>>({});
@@ -132,8 +134,16 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
         setMsg({ text: rpcErr.message, tone: 'warn' });
         return;
       }
-      const r = (res ?? {}) as { added?: number; skipped?: number; batch?: string | null; total_value?: number };
+      const r = (res ?? {}) as { added?: number; skipped?: number; batch?: string | null; total_value?: number; batch_no?: number };
+      // If WSM's acquisition cost was entered, record it so DiceDrop's card margin is tracked.
+      const paid = Number(cashPaid);
+      const back = Number(cashback);
+      if (r.batch_no && (paid > 0 || back > 0)) {
+        await supabase.rpc('dd_ops_batch_cost', { p_batch_no: r.batch_no, p_cash_paid: paid > 0 ? paid : null, p_cashback: back > 0 ? back : null });
+      }
       setStaged(null);
+      setCashPaid('');
+      setCashback('');
       setFilt('new');
       setDen('all');
       setMsg({
@@ -236,14 +246,25 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
                 </tbody>
               </table>
             </div>
-            <div className="flex flex-wrap items-center gap-3 border-t border-line px-4 py-3 sm:px-5">
+            <div className="flex flex-wrap items-end gap-4 border-t border-line px-4 py-3 sm:px-5">
+              <div>
+                <label htmlFor="batch-paid" className="mb-1 block font-mono text-[11px] uppercase tracking-wide text-muted">Cash paid (WSM)</label>
+                <input id="batch-paid" type="number" min="0" step="0.01" value={cashPaid} onChange={(e) => setCashPaid(e.target.value)} placeholder={money2(stagedValue)} className="w-32 border border-edge bg-ink px-2.5 py-1.5 font-mono text-[13px] text-fg" />
+              </div>
+              <div>
+                <label htmlFor="batch-cashback" className="mb-1 block font-mono text-[11px] uppercase tracking-wide text-muted">Cashback earned</label>
+                <input id="batch-cashback" type="number" min="0" step="0.01" value={cashback} onChange={(e) => setCashback(e.target.value)} placeholder="0.00" className="w-32 border border-edge bg-ink px-2.5 py-1.5 font-mono text-[13px] text-fg" />
+              </div>
+              {Number(cashPaid) > 0 ? (
+                <span className="font-mono text-[12px] text-good">margin {money2(stagedValue - Number(cashPaid) + (Number(cashback) || 0))}</span>
+              ) : null}
               <button className={btnAccent} onClick={save} disabled={busy}>
                 {busy ? 'Saving…' : '✓ Save to library'}
               </button>
-              <button className={btn} onClick={() => setStaged(null)} disabled={busy}>
+              <button className={btn} onClick={() => { setStaged(null); setCashPaid(''); setCashback(''); }} disabled={busy}>
                 Cancel
               </button>
-              <span className="font-mono text-[11px] text-muted">imported as New · stamped with batch, date &amp; amount</span>
+              <span className="font-mono text-[11px] text-muted">cost is optional — leave blank for client-bought cards</span>
             </div>
           </Card>
         </div>

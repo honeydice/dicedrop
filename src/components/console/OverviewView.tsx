@@ -13,8 +13,12 @@ function wait(minutes: number | null): string {
   return `oldest: ${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 }
 
+type RevSide = { deposits: number; credit_sales: number; card_margin: number; gross: number; net: number };
+type RevenueBlock = { today: RevSide; all: RevSide };
+
 export function OverviewView({ initial, initialError }: { initial: OpsOverview | null; initialError: string }) {
   const { data, error } = useLive<OpsOverview | null>('dd_ops_overview', undefined, initial, initialError);
+  const { data: rev } = useLive<RevenueBlock | null>('dd_ops_revenue', undefined, null, '');
   const now = useNow();
 
   if (!data) {
@@ -99,6 +103,21 @@ export function OverviewView({ initial, initialError }: { initial: OpsOverview |
           tone={data.accounts.attention > 0 ? 'warn' : data.accounts.ready > 0 ? 'good' : undefined}
         />
       </section>
+
+      {rev?.today ? (
+        <>
+          <div className="mb-2 flex items-center gap-2 font-mono text-[12px] text-muted">
+            <span>revenue</span>
+            <span className="rounded bg-raised px-1.5 py-0.5 text-[10px] text-muted">DiceDrop</span>
+          </div>
+          <section aria-label="Revenue" className="mb-5 flex flex-wrap gap-3">
+            <Tile label="Gross in today" value={money(Number(rev.today.gross))} hint={`${money(Number(rev.all.gross))} all-time`} />
+            <Tile label="Credit sales" value={money(Number(rev.today.credit_sales))} hint="service revenue" />
+            <Tile label="Card margin" value={money(Number(rev.today.card_margin))} hint="on card flips" />
+            <Tile label="Net profit today" value={money(Number(rev.today.net))} hint={`${money(Number(rev.all.net))} all-time`} tone="good" />
+          </section>
+        </>
+      ) : null}
 
       <div className="mb-2 flex items-center gap-2 font-mono text-[12px] text-muted">
         <span>gift-card ledger</span>
