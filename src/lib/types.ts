@@ -198,6 +198,8 @@ export interface OpsAccount {
   max_pending_orders: number | null;
   /** Live count of open orders (status 'ordered'; shipped is closed) on this account. */
   open_orders: number;
+  /** Resting until this time after an order (random 45–60 min); not pickable while in the future. */
+  cooldown_until: string | null;
   auto_tracking: boolean;
   order_scan: boolean;
   /** Warm-up: until this time the account only browses and gets no orders. */

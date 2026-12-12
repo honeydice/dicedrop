@@ -586,6 +586,9 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
           const paused = a.status === 'paused';
           const warming = isWarming(a);
           const stat = statusOf(a);
+          // Cooldown: resting after a recent order. Overrides the green "Active" with a blue countdown.
+          const cooldownMs = a.cooldown_until && now ? new Date(a.cooldown_until).getTime() - now : 0;
+          const cooling = cooldownMs > 0 && stat.tone === 'good';
           const toggle = () => setOpen((prev) => { const n = new Set(prev); if (n.has(a.id)) n.delete(a.id); else n.add(a.id); return n; });
           return (
             <Fragment key={a.id}>
@@ -626,7 +629,13 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                 {/* Status */}
                 <td className={DS_TD}>
                   <span className="inline-flex items-center gap-2">
-                    <span className={`${CHIP} ${statusChipClasses(stat.tone)}`}>{stat.text}</span>
+                    {cooling ? (
+                      <span className={`${CHIP} ${statusChipClasses('accent')}`} title={`Resting after a recent order · until ${new Date(a.cooldown_until as string).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`}>
+                        cooldown · {Math.floor(cooldownMs / 60000)}:{String(Math.floor((cooldownMs % 60000) / 1000)).padStart(2, '0')}
+                      </span>
+                    ) : (
+                      <span className={`${CHIP} ${statusChipClasses(stat.tone)}`}>{stat.text}</span>
+                    )}
                     {a.current_order ? <span className="font-mono text-[11px] text-muted">{a.current_order}</span> : null}
                   </span>
                 </td>
