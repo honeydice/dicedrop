@@ -586,8 +586,6 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
           const paused = a.status === 'paused';
           const warming = isWarming(a);
           const stat = statusOf(a);
-          // "Working": actively doing a task (in-flight/transient blue states, or signed-in with a live order).
-          const working = stat.tone === 'accent' || (stat.tone === 'good' && !!a.current_order);
           const toggle = () => setOpen((prev) => { const n = new Set(prev); if (n.has(a.id)) n.delete(a.id); else n.add(a.id); return n; });
           return (
             <Fragment key={a.id}>
@@ -628,11 +626,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                 {/* Status */}
                 <td className={DS_TD}>
                   <span className="inline-flex items-center gap-2">
-                    {working ? (
-                      <span className="dd-working font-mono text-[12px] font-semibold" style={{ color: 'rgb(var(--accent))' }}>{stat.text}</span>
-                    ) : (
-                      <span className={`${CHIP} ${statusChipClasses(stat.tone)}`}>{stat.text}</span>
-                    )}
+                    <span className={`${CHIP} ${statusChipClasses(stat.tone)}`}>{stat.text}</span>
                     {a.current_order ? <span className="font-mono text-[11px] text-muted">{a.current_order}</span> : null}
                   </span>
                 </td>
