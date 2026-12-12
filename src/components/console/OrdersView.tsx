@@ -639,11 +639,11 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                         resend as new order
                       </button>
                     ) : null}
-                    {o.status === 'issue' && !isUnfunded(o) ? (
+                    {(o.status === 'issue' && !isUnfunded(o)) || o.status === 'held' || o.status === 'cancelled' || isWaiting(o) ? (
                       <button
                         type="button"
                         disabled={busy === o.id}
-                        title="Send this order to a different account/box right now and give it a fresh hour of retries."
+                        title="Re-route this order to a different available account now — the current account is skipped and the dispatcher auto-picks another one with an open slot."
                         onClick={async () => {
                           setBusy(o.id);
                           setError('');
@@ -659,7 +659,7 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                         }}
                         className="border border-accent bg-raised px-3 py-1.5 font-mono text-[12px] text-accent hover:bg-accent hover:text-onaccent disabled:opacity-40"
                       >
-                        retry on new box
+                        send to new account
                       </button>
                     ) : null}
                     {!o.return_state ? (
