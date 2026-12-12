@@ -335,9 +335,9 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
               <tr>
                 <th className={DS_TH}><span className={DS_TH_INNER}>Order</span></th>
                 <th className={DS_TH}><span className={DS_TH_INNER}>Account</span></th>
+                <th className={DS_TH}><span className={DS_TH_INNER}>Status</span></th>
                 <th className={DS_TH}><span className={DS_TH_INNER}>Item</span></th>
                 <th className={DS_TH}><span className={DS_TH_INNER}>Client</span></th>
-                <th className={DS_TH}><span className={DS_TH_INNER}>Status</span></th>
                 <th className={DS_TH}><span className={DS_TH_INNER}>Timestamp</span></th>
                 <th className={DS_TH}><span className={DS_TH_INNER}>Amazon #</span></th>
                 <th className={DS_TH}><span className={DS_TH_INNER}>Cost</span></th>
@@ -392,6 +392,26 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
               >
                 <td className={`${DS_TD} whitespace-nowrap font-mono text-accent`}>{o.dd_number}</td>
                 <td className={`${DS_TD} font-mono text-muted`}>{o.account_label ?? '—'}</td>
+                <td className={DS_TD}>
+                  <span
+                    className={`${CHIP} ${statusChipClasses(
+                      isUnfunded(o)
+                        ? 'muted'
+                        : isWaiting(o)
+                          ? 'pink'
+                          : needsHelp(o) || o.return_state === 'in_progress'
+                            ? 'warn'
+                            : o.return_state === 'completed'
+                              ? 'good'
+                              : o.needs_attention
+                                ? 'bad'
+                                : STATUS_TONE[o.status] ?? 'muted',
+                    )}`}
+                    title={[isUnfunded(o) ? 'Client needs to fund their account — nothing will order until they do' : isWaiting(o) ? 'Waiting for an account to open up — it will order automatically when one frees, a cooldown ends, or the day resets' : o.needs_attention && !needsHelp(o) ? o.attention_reason ?? 'Needs attention' : o.return_state === 'in_progress' ? 'Return in progress — DiceDrop is watching Amazon' : o.return_state === 'completed' ? 'Return received / refunded' : note].filter(Boolean).join('')}
+                  >
+                    {isUnfunded(o) ? (o.issue_reason ?? '').toLowerCase() : isWaiting(o) ? 'waiting for account' : needsHelp(o) ? 'help' : o.return_state === 'in_progress' ? 'return' : o.return_state === 'completed' ? 'returned' : o.needs_attention ? 'needs attention' : o.status}
+                  </span>
+                </td>
                 <td className={`${DS_TD} max-w-[280px]`} title={o.title ?? o.asin ?? ''}>
                   <div className="truncate">
                     {o.asin ? (
@@ -413,26 +433,6 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                   </div>
                 </td>
                 <td className={`${DS_TD} font-mono text-soft`}>{o.client_name ?? '—'}</td>
-                <td className={DS_TD}>
-                  <span
-                    className={`${CHIP} ${statusChipClasses(
-                      isUnfunded(o)
-                        ? 'muted'
-                        : isWaiting(o)
-                          ? 'pink'
-                          : needsHelp(o) || o.return_state === 'in_progress'
-                            ? 'warn'
-                            : o.return_state === 'completed'
-                              ? 'good'
-                              : o.needs_attention
-                                ? 'bad'
-                                : STATUS_TONE[o.status] ?? 'muted',
-                    )}`}
-                    title={[isUnfunded(o) ? 'Client needs to fund their account — nothing will order until they do' : isWaiting(o) ? 'Waiting for an account to open up — it will order automatically when one frees, a cooldown ends, or the day resets' : o.needs_attention && !needsHelp(o) ? o.attention_reason ?? 'Needs attention' : o.return_state === 'in_progress' ? 'Return in progress — DiceDrop is watching Amazon' : o.return_state === 'completed' ? 'Return received / refunded' : note].filter(Boolean).join('')}
-                  >
-                    {isUnfunded(o) ? (o.issue_reason ?? '').toLowerCase() : isWaiting(o) ? 'waiting for account' : needsHelp(o) ? 'help' : o.return_state === 'in_progress' ? 'return' : o.return_state === 'completed' ? 'returned' : o.needs_attention ? 'needs attention' : o.status}
-                  </span>
-                </td>
                 <td className={`${DS_TD} whitespace-nowrap font-mono text-[11px] text-muted`}>
                   {now && statusAt
                     ? `${new Date(statusAt).toLocaleDateString(undefined, { month: 'numeric', day: 'numeric' })} ${new Date(statusAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`
