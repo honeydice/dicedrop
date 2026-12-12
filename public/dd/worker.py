@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.67.0"
+VERSION = "0.68.0"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -3535,7 +3535,8 @@ def capture_tracking(page, order_id):
         elif kind == "details":
             found = re.search(DATE_RE, page_words(page, 6000))
             estimate = " ".join(found.group(1).split())[:90] if found else ""
-            current_job["shot"] = picture(page, card_only=False)
+            # Crop to the delivery card only — never the details-page top, which shows the account's PII.
+            current_job["shot"] = picture(page, card_only=True)
         else:  # the order's own card in Your Orders
             found = re.search(DATE_RE, card_words)
             estimate = " ".join(found.group(1).split())[:90] if found else ""
@@ -3604,29 +3605,20 @@ def state_from_words(words, short=False):
 
 
 def picture(page, card_only=True):
-    """A picture of the tracking card if there is one, otherwise the top of the page."""
-    if card_only:
-        try:
-            heading = page.locator("text=/^(Arriving|Now expected|Expected|Delivered|Not yet shipped|Out for delivery|Shipped|On the way)/").first
-            block = heading.locator("xpath=ancestor::*[contains(., 'Shipped') and contains(., 'Delivered')][1]")
-            if block.count() > 0 and block.first.is_visible():
-                return base64.b64encode(block.first.screenshot(type="jpeg", quality=70)).decode()
-        except Exception:
-            pass
-    # Privacy guard: never return a full-page shot of the Your Orders LIST — it shows other customers' orders.
-    # A single order's own detail page says "order placed" once; the list repeats it for every order on the page.
+    """A picture of ONLY the delivery/tracking card (Arriving · Shipped · Delivered + the item). It never
+    captures the top of an order page, which exposes the buyer name, shipping address, gift-card balance and
+    payment method — that would let a client reverse-engineer the account. No card to crop → no picture."""
     try:
-        low = (page.url or "").lower()
-        body = page_words(page, 1500).lower()
-        if "order-history" in low or body.count("order placed") > 1 or body.count("order #") > 1 or body.count("order# ") > 1:
-            return ""
+        heading = page.locator("text=/^(Arriving|Now expected|Expected|Delivered|Not yet shipped|Out for delivery|Shipped|On the way)/").first
+        block = heading.locator("xpath=ancestor::*[contains(., 'Shipped') and contains(., 'Delivered')][1]")
+        if block.count() > 0 and block.first.is_visible():
+            return base64.b64encode(block.first.screenshot(type="jpeg", quality=70)).decode()
     except Exception:
         pass
-    try:
-        page.evaluate("window.scrollTo(0, 0)")
-        return base64.b64encode(page.screenshot(type="jpeg", quality=55, full_page=False)).decode()
-    except Exception:
-        return ""
+    # No tracking card was found. Never fall back to a page shot: a single order's details page exposes the
+    # account's name, address, gift-card balance and payment method, and the Your Orders list exposes other
+    # customers. No safe card → no picture; the next order check retries once the track page is available.
+    return ""
 
 
 ORDER_DETAILS = "https://www.amazon.com/gp/your-account/order-details?orderID="
