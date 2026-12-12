@@ -79,7 +79,7 @@ function statusOf(a: OpsAccount, now: number): { text: string; tone: ChipTone } 
   if (a.session_state !== 'signed_in') return { text: 'Signed out', tone: 'warn' };
   // Yellow — fully live but temporarily paused because its caps are maxed (cooldown keeps its own blue chip).
   const cooling = !!a.cooldown_until && new Date(a.cooldown_until).getTime() > now;
-  if (!cooling && isMaxed(a)) return { text: 'Active - Paused', tone: 'accent' };
+  if (!cooling && isMaxed(a)) return { text: 'Auto Pause', tone: 'accent' };
   // Green — signed in, ordering on, free to take an order
   return { text: 'Active', tone: 'good' };
 }
@@ -381,7 +381,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
         meta={`${counts.active} of ${counts.all} active`}
         stats={[
           { label: 'Active', value: String(fleet.active), tone: fleet.active > 0 ? 'good' : undefined },
-          { label: 'Active · Paused', value: String(fleet.paused), tone: fleet.paused > 0 ? 'accent' : undefined },
+          { label: 'Auto Pause', value: String(fleet.paused), tone: fleet.paused > 0 ? 'accent' : undefined },
           { label: 'Cooldown', value: String(fleet.cooldown), tone: fleet.cooldown > 0 ? 'accent' : undefined },
           { label: 'Orders off', value: String(fleet.ordersOff) },
           { label: 'Warm-up', value: String(fleet.warmup) },
