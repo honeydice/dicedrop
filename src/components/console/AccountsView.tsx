@@ -816,8 +816,9 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                       </button>
                     </div>
                   ) : null}
-                  {/* Live working bar — any worker action on this account (sign-in, add gift card, balance read, warm-up). */}
-                  {a.activity && a.activity_at && now && now - new Date(a.activity_at as string).getTime() < 180000 ? (
+                  {/* Live working bar — shows only while a worker action is in progress (not the result/idle note). */}
+                  {a.activity && a.activity_at && now && now - new Date(a.activity_at as string).getTime() < 90000
+                    && !/(gift card (not )?added|balance read|did not finish|^signed in|^done\b|not added|complete)/i.test(a.activity) ? (
                     <div className="mb-4 flex items-center gap-2.5 border px-3 py-2 font-mono text-[12px]" style={{ borderColor: 'rgb(var(--accent) / 0.4)', background: 'rgb(var(--accent) / 0.06)' }}>
                       <span aria-hidden className="inline-block h-2 w-2 shrink-0 animate-pulse rounded-full" style={{ background: 'rgb(var(--accent))' }} />
                       <span className="shrink-0 font-bold uppercase tracking-wide text-accent">working</span>
