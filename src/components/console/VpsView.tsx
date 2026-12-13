@@ -71,6 +71,9 @@ export function VpsView({ initial, initialError, perBox = 5 }: { initial: OpsBox
   const online = data.boxes.filter((b) => b.connection === 'online').length;
   const working = data.boxes.reduce((sum, b) => sum + b.working.length, 0);
   const placedToday = data.boxes.reduce((sum, b) => sum + Number(b.placed_today), 0);
+  // "Dead" = the host says the server is gone/stopped/errored. These keep checking in like they're fine,
+  // so they need to be surfaced loudly — a dead box silently swallows any order routed to it.
+  const deadBoxes = data.boxes.filter((b) => b.server_status === 'gone' || b.server_status === 'error' || b.server_status === 'stopped').length;
 
   const stateButton = (b: OpsBox, state: BoxState, text: string) => (
     <button type="button" disabled={busy || b.desired_state === state} className={btn} onClick={() => void run(() => setBoxState(b.id, state))}>
@@ -97,6 +100,7 @@ export function VpsView({ initial, initialError, perBox = 5 }: { initial: OpsBox
 
       <section aria-label="Fleet" className="mb-5 flex flex-wrap gap-3">
         <Tile label="Boxes online" value={`${online} / ${data.boxes.length}`} tone={data.boxes.length > 0 && online === data.boxes.length ? 'good' : online < data.boxes.length ? 'warn' : undefined} />
+        {deadBoxes > 0 ? <Tile label="Dead boxes" value={String(deadBoxes)} tone="bad" hint="host server gone/down — rebuild or remove" /> : null}
         <Tile label="Ordering now" value={String(working)} hint="orders in checkout" />
         <Tile label="Waiting in line" value={String(data.pending_total)} tone="accent" hint="pending orders" />
         <Tile label="Placed today" value={String(placedToday)} />
@@ -116,7 +120,8 @@ export function VpsView({ initial, initialError, perBox = 5 }: { initial: OpsBox
         {shownBoxes.map((b) => {
           const isOpen = open === b.id;
           const attention = b.accounts.filter((x) => x.status === 'locked' || x.session_state === 'needs_sign_in' || x.session_state === 'verification' || x.session_state === 'locked').length;
-          const problem = Boolean(b.last_error || b.server_error) || attention > 0 || b.working.some((w) => w.stuck);
+          const problem = Boolean(b.last_error || b.server_error) || attention > 0 || b.working.some((w) => w.stuck)
+            || b.server_status === 'gone' || b.server_status === 'error' || b.server_status === 'stopped';
           return (
           <div key={b.id} className="border-b border-divider last:border-b-0">
             <button
