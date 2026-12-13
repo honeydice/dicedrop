@@ -977,8 +977,10 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                       <button
                         type="button"
                         className={btn}
-                        disabled={busy || a.box_online !== true}
-                        title="Sign in to this account and load the lowest-denomination library gift card onto it — no order is placed."
+                        disabled={busy || a.box_online !== true || Number(a.gc_balance) > 0}
+                        title={Number(a.gc_balance) > 0
+                          ? `Already has $${Number(a.gc_balance).toFixed(2)} loaded — one card at a time.`
+                          : 'Sign in to this account and load the lowest-denomination library gift card onto it — no order is placed.'}
                         onClick={() => void run(() => redeemCardTest(a.id))}
                       >
                         + Add Gift Card
