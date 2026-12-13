@@ -31,8 +31,21 @@ function statusCategory(a: OpsAccount): Cat {
   return 'active';
 }
 
-// Sort relevancy: healthy & working first, problems lower, flagged always last.
-const CAT_RANK: Record<Cat, number> = { active: 0, ordering_off: 1, warmup: 2, paused: 3, issue: 4, flagged: 5 };
+// Sort relevancy (top → bottom): Active → Cooldown → Auto Pause → Paused → Warm Up → everything
+// else (ordering off / flagged / issues). Cooldown and Auto Pause live inside the 'active' bucket
+// (both are live, ordering-on accounts), so we split them out here from their live sub-state.
+function sortRank(a: OpsAccount, now: number): number {
+  const cat = statusCategory(a);
+  if (cat === 'active') {
+    const cooling = !!a.cooldown_until && new Date(a.cooldown_until).getTime() > now;
+    if (cooling) return 1;      // Cooldown — resting after a recent order
+    if (isMaxed(a)) return 2;   // Auto Pause — hit its open/daily cap
+    return 0;                   // Active — free to take an order
+  }
+  if (cat === 'paused') return 3;   // Paused — manually
+  if (cat === 'warmup') return 4;   // Warm Up Mode
+  return 5;                         // ordering off / flagged / issues
+}
 
 function needsAttention(a: OpsAccount): boolean {
   return Boolean(a.hold_reason) || Boolean(a.robot_check_at) || (a.browser_note ?? '').startsWith('NEEDS YOU') || a.status === 'locked' || a.session_state === 'needs_sign_in' || a.session_state === 'verification' || a.session_state === 'locked';
@@ -344,7 +357,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
       if (filter !== 'all' && statusCategory(a) !== filter) return false;
       return true;
     })
-    .sort((x, y) => CAT_RANK[statusCategory(x)] - CAT_RANK[statusCategory(y)] || x.label.localeCompare(y.label));
+    .sort((x, y) => sortRank(x, Date.now()) - sortRank(y, Date.now()) || x.label.localeCompare(y.label));
 
   const { shown, pager } = usePaged(rows, `${view}:${folder}:${filter}`, 50);
   const ordersToday = data.accounts.reduce((sum, a) => sum + Number(a.orders_today), 0);
