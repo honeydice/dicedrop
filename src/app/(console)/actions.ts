@@ -628,6 +628,17 @@ export async function setPrimeActive(id: string, on: boolean): Promise<Result> {
   }
 }
 
+export async function clearReview(id: string): Promise<Result> {
+  try {
+    const ctx = await operatorDb();
+    if (!ctx) return DENIED;
+    const { error } = await ctx.db.rpc('dd_ops_clear_review', { p_account: id });
+    return done(error);
+  } catch {
+    return FAILED;
+  }
+}
+
 /**
  * Bulk-creates warm-up browsers: mints AA### names from the highest seen, resolves a random carrier per
  * browser (or a chosen one), spreads them across the available boxes, and queues each for Multilogin

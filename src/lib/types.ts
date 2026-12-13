@@ -280,6 +280,9 @@ export interface OpsAccount {
   balance_checked_at?: string | null;
   /** The live Amazon gift-card balance the worker last reported. */
   gc_balance_reported?: number | null;
+  /** Set when Amazon cancelled an order on this account — ordering is paused until an operator reviews it. */
+  review_reason?: string | null;
+  review_at?: string | null;
   /** All-time amount spent (sum of buy_cost) on this account. */
   spent_total: number;
   /** All-time count of orders on this account that have a return (in progress or completed). */

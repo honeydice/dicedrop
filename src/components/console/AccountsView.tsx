@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { clearHold, createBrowsers, setAllWarmup, removeAccount, setOrdering, setAccountEngine, setAccountStage, setIpGate, setAccountIpGate, setIpTarget, requestIpCheck, getAccountPassword, getAccountEmailPassword, setAccountPassword, setAccountEmailPassword, getAllAccountLogs, type AllAccessLine, getAccountOrderSteps, type AccountOrderSteps, redeemCardTest, requestSignin, setWarmup, updateAccount, setPrimeActive, checkAccountBalance, type AccountPatch, type Result } from '@/app/(console)/actions';
+import { clearHold, createBrowsers, setAllWarmup, removeAccount, setOrdering, setAccountEngine, setAccountStage, setIpGate, setAccountIpGate, setIpTarget, requestIpCheck, getAccountPassword, getAccountEmailPassword, setAccountPassword, setAccountEmailPassword, getAllAccountLogs, type AllAccessLine, getAccountOrderSteps, type AccountOrderSteps, redeemCardTest, requestSignin, setWarmup, updateAccount, setPrimeActive, checkAccountBalance, clearReview, type AccountPatch, type Result } from '@/app/(console)/actions';
 import { cardLabel, money, timeAgo } from '@/lib/format';
 import type { OpsAccount, OpsAccounts, OpsDataUsage } from '@/lib/types';
 import { AccessHead, Badge, btn as laneBtn, btnAccent as laneBtnAccent, btnSq as btn, btnAccentSq as btnAccent, CHIP, type ChipTone, Dot, ErrorNote, fieldSq as field, sessionLabel, statusChipClasses, TONE } from './ui';
@@ -66,6 +66,8 @@ function statusOf(a: OpsAccount, now: number): { text: string; tone: ChipTone } 
   if (a.session_state === 'verification') return { text: 'Verification', tone: 'bad' };
   if (a.box_id && a.box_online !== true) return { text: 'VPS offline', tone: 'bad' };
   if (a.session_state === 'needs_sign_in') return { text: 'Sign-in needed', tone: 'bad' };
+  // Yellow — Amazon cancelled an order on this account; ordering paused until reviewed
+  if (a.review_reason) return { text: 'Cancelled order · check', tone: 'warn' };
   // Grey — intentionally idle / not set up
   if (a.status === 'paused') return { text: 'Paused', tone: 'muted' };
   if (!a.box_id) return { text: 'No VPS', tone: 'muted' };
@@ -801,6 +803,17 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                     <div className="mb-4 border px-3 py-2.5" style={{ borderColor: TONE.bad, background: 'rgba(255,120,120,0.08)' }}>
                       <div className="mb-0.5 font-mono text-[11px] font-bold uppercase tracking-wide" style={{ color: TONE.bad }}>Amazon flag</div>
                       <div className="font-mono text-[13px]" style={{ color: TONE.bad }}>{a.hold_reason}</div>
+                    </div>
+                  ) : null}
+                  {a.review_reason ? (
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border px-3 py-2.5" style={{ borderColor: 'rgb(250,204,21)', background: 'rgba(250,204,21,0.10)' }}>
+                      <div className="min-w-0">
+                        <div className="mb-0.5 font-mono text-[11px] font-bold uppercase tracking-wide" style={{ color: 'rgb(250,204,21)' }}>Ordering paused · check account</div>
+                        <div className="font-mono text-[13px] text-soft">{a.review_reason} — ordering is off until you review and turn it back on.</div>
+                      </div>
+                      <button type="button" disabled={busy} className={btnAccent} onClick={() => void run(() => clearReview(a.id))}>
+                        Reviewed · turn ordering on
+                      </button>
                     </div>
                   ) : null}
                   {/* Live working bar — any worker action on this account (sign-in, add gift card, balance read, warm-up). */}
