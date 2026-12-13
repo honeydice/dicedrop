@@ -349,7 +349,8 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
         {shown.map((o) => {
           const look = isUnfunded(o) ? { fg: 'rgb(var(--muted))', bg: 'rgb(var(--line))' } : (LOOK[o.status] ?? LOOK.pending);
           // Actively being placed right now — the STATUS line animates blue with trailing dots.
-          const live = o.status === 'ordering' || o.status === 'funding';
+          // A pending order mid-retry is also actively working, so animate it too (otherwise it looks dead).
+          const live = o.status === 'ordering' || o.status === 'funding' || (o.status === 'pending' && /^retrying/i.test(o.run_note ?? ''));
           // In-flight states keep their whole-row tint the entire time (pink while waiting to place,
           // yellow while being placed); settled states just flash briefly when freshly updated.
           const active = o.status === 'pending' || o.status === 'funding' || o.status === 'ordering';
