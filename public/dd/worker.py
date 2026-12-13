@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.71.0"
+VERSION = "0.72.0"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -1903,6 +1903,26 @@ def redeem_gift_card_job(job):
                 return {"ok": False, "error": "This claim code has already been applied."}
             if any(bad in words for bad in ("not a valid", "isn't valid", "is not valid", "cannot be applied", "can't be applied", "unable to")):
                 return {"ok": False, "error": "Amazon rejected the claim code: " + page_words(page, 160)}
+            # The redeem page was ambiguous (Amazon sometimes bounces to a plain page after Apply). Confirm the
+            # truth on the balance/activity page: a higher balance, or a "Gift Card added" row with this code.
+            try:
+                stage[0] = "confirming on the balance page"
+                page.goto(GC_BALANCE_PAGE, wait_until="domcontentloaded", timeout=60000)
+                pause(1.5, 2.5)
+                after2 = read_gc_balance(page)
+                acts = read_gc_activity(page)
+                tail = re.sub(r"[^A-Za-z0-9]", "", code)[-4:].upper()
+                added = any(
+                    "added" in (x.get("description", "").lower())
+                    and tail and tail in re.sub(r"[^A-Za-z0-9]", "", x.get("description", "")).upper()
+                    for x in (acts or [])
+                )
+                if added or (after2 is not None and before is not None and after2 > before):
+                    return {"ok": True, "balance": after2, "message": "added (confirmed on balance page)"}
+            except Stop:
+                raise
+            except Exception:
+                pass
             return {"ok": False, "error": "Redeem result unclear: " + page_words(page, 200)}
 
         result, error, shot, _ = run_in_account_browser(
