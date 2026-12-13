@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.72.0"
+VERSION = "0.73.0"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -245,6 +245,12 @@ def kameleo_state():
         return "kameleo ready"
     except Exception:
         return "kameleo starting"
+
+
+def idle_state():
+    # Idle status: ping Multilogin (the engine this fleet runs), not Kameleo, so a wedged
+    # Multilogin agent shows up as "starting" instead of hiding behind a healthy-looking Kameleo ping.
+    return "multilogin ready" if mlx_launcher_up() else "multilogin starting"
 
 
 def ensure_playwright():
@@ -6474,7 +6480,7 @@ def main():
         try:
             with state_guard:
                 doing = " | ".join(running_text.values())
-            state = doing or kameleo_state()
+            state = doing or idle_state()
             reply = call("/api/worker/v1/heartbeat", {"version": VERSION, "hostname": socket.gethostname(), "state": state,
                 "mlx_down": bool(mlx_state.get("down_at") and time.time() - mlx_state["down_at"] < 600)})
             job_lock.resize(reply.get("max_jobs") or 1)
