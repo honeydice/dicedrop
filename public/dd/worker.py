@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.73.0"
+VERSION = "0.74.0"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -96,7 +96,7 @@ started_orders = set() # an order run is only ever started once by this worker
 running_jobs = {}      # thread ident -> {label, started, closer, reaped}: live jobs, watched for hangs
 job_lock = Slots(1)
 ORDER_RESERVE = 1  # warm-up always leaves this many job slots free so a dispatched order never waits behind it
-MAX_JOB_SECONDS = 900  # a job still running after 15 min is treated as hung; its browser is force-closed to free the slot
+MAX_JOB_SECONDS = 600  # a job still running after 10 min is treated as hung; its browser is force-closed to free the slot (lowered from 15 so a flaky-proxy stall frees the box faster)
 WATCHDOG_SECONDS = 30  # how often the watchdog looks for a hung job
 current_job = PerJob()
 install_guard = threading.Lock()
@@ -651,7 +651,7 @@ NET_RETRY = ("ERR_FAILED", "ERR_TIMED_OUT", "ERR_CONNECTION", "ERR_NETWORK", "ER
              "ERR_HTTP2_PROTOCOL_ERROR", "ERR_CONNECTION_RESET", "ERR_CONNECTION_CLOSED")
 
 
-def nav(page, url, wait_until="domcontentloaded", timeout=90000, tries=3):
+def nav(page, url, wait_until="domcontentloaded", timeout=60000, tries=3):
     """Load a URL, reloading a few times on a transient network/proxy error (the page just didn't load —
     net::ERR_FAILED and friends). Amazon over a mobile proxy drops connections; a reload almost always
     succeeds on the next try. A non-network error (or the last try) is raised as normal."""
@@ -1544,7 +1544,7 @@ def device_report(page, label):
     """What a website can see about this account's browser and connection: where the proxy address is, and
     whether the browser's time zone, language, screen and graphics agree with it. Read from a neutral site, for the log."""
     try:
-        page.goto("https://ipinfo.io/json", wait_until="domcontentloaded", timeout=45000)
+        page.goto("https://ipinfo.io/json", wait_until="domcontentloaded", timeout=20000)
         where = json.loads(page.inner_text("body"))
     except Exception as failure:
         where = {"error": str(failure)[:80]}
@@ -1708,7 +1708,7 @@ def run_in_account_browser(label, note, work, reason="", summary=None):
             try:
                 stage[0] = "checking the proxy"
                 note("checking the proxy")
-                page.goto("https://api.ipify.org/?format=text", wait_until="domcontentloaded", timeout=60000)
+                page.goto("https://api.ipify.org/?format=text", wait_until="domcontentloaded", timeout=25000)
                 exit_ip = page.inner_text("body").strip()[:45]
                 if not exit_ip or (box_ip and exit_ip == box_ip):
                     raise Stop("The proxy is not being used (the browser shows this box's own address). Stopped before opening Amazon.")
