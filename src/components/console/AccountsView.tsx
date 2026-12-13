@@ -26,7 +26,8 @@ function statusCategory(a: OpsAccount): Cat {
   if (a.signin_requested_at || a.browser_state || a.in_use_elsewhere) return 'active';
   if (isWarming(a)) return 'warmup';
   if (a.ordering_enabled === false) return 'ordering_off';
-  if (a.session_state !== 'signed_in') return 'issue';
+  // 'unknown' session (resting state after a worker check) is not an issue — real sign-in
+  // problems are bucketed above via needs_sign_in / verification / locked.
   return 'active';
 }
 
@@ -78,7 +79,8 @@ function statusOf(a: OpsAccount, now: number): { text: string; tone: ChipTone } 
   // Yellow — active but not ordering
   if (isWarming(a)) return { text: 'Warm Up Mode', tone: 'warn' };
   if (a.ordering_enabled === false) return { text: 'Ordering off', tone: 'warn' };
-  if (a.session_state !== 'signed_in') return { text: 'Signed out', tone: 'warn' };
+  // session_state 'unknown' here is the normal resting state after a balance/Prime check — not a
+  // sign-in problem (those are caught above as needs_sign_in/verification/locked). It stays Active.
   // Yellow — fully live but temporarily paused because its caps are maxed (cooldown keeps its own blue chip).
   const cooling = !!a.cooldown_until && new Date(a.cooldown_until).getTime() > now;
   if (!cooling && isMaxed(a)) return { text: 'Auto Pause', tone: 'accent' };
