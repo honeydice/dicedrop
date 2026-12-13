@@ -196,6 +196,18 @@ export async function grantCredits(clientId: string, qty: number, note?: string)
   }
 }
 
+/** Sell credits to a client at a entered dollar amount — adds the credits and books the payment as Credit sales revenue. */
+export async function sellCredits(clientId: string, qty: number, price: number, note?: string): Promise<Result> {
+  try {
+    const ctx = await operatorDb();
+    if (!ctx) return DENIED;
+    const { error } = await ctx.db.rpc('dd_ops_client_buy_credits', { p_client: clientId, p_qty: qty, p_price: price, p_note: note ?? null });
+    return done(error);
+  } catch {
+    return FAILED;
+  }
+}
+
 /** Sell a credit package to a client — adds its credits and records the price. */
 export async function buyCreditPackage(clientId: string, code: string): Promise<Result> {
   try {
