@@ -377,8 +377,11 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
         || a.session_state === 'verification' || (!!a.box_id && a.box_online !== true) || a.session_state === 'needs_sign_in';
       if (attention) { flagged++; continue; }
       if (a.status === 'paused' || a.ordering_enabled === false) { ordersOff++; continue; }
-      if (!a.box_id || a.session_state !== 'signed_in') { ordersOff++; continue; }
-      // Live, ordering on, signed in → its gift-card balance is spendable.
+      // session_state here is 'signed_in' or the normal resting 'unknown' (real sign-in problems —
+      // needs_sign_in/verification/locked — are already counted as flagged above). The dispatcher
+      // orders fine on both, so both count toward free capacity and spendable funds.
+      if (!a.box_id) { ordersOff++; continue; }
+      // Live, ordering on, session ok → its gift-card balance is spendable.
       funds += Number(a.gc_balance || 0);
       const cooling = !!a.cooldown_until && new Date(a.cooldown_until).getTime() > now;
       if (cooling) { cooldown++; continue; }
