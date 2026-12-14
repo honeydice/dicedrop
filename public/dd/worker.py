@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.75.0"
+VERSION = "0.76.0"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -3779,6 +3779,27 @@ def capture_delivery_photo(page):
                 opener = el
                 break
         if opener is None:
+            # Amazon changes its markup; fall back to the page's own shape. The delivery photo is a mid-sized
+            # picture that is not a product image (those come from /images/I/) and not a map tile.
+            try:
+                imgs = page.locator("img")
+                for i in range(min(imgs.count(), 40)):
+                    im = imgs.nth(i)
+                    try:
+                        if not im.is_visible():
+                            continue
+                        src = (im.get_attribute("src") or "").lower()
+                        if "/images/i/" in src or "map" in src or "tile" in src or "sprite" in src or src.startswith("data:image/svg"):
+                            continue
+                        b = im.bounding_box()
+                        if b and 90 <= b["width"] <= 420 and 90 <= b["height"] <= 520:
+                            opener = im
+                            break
+                    except Exception:
+                        continue
+            except Exception:
+                opener = None
+        if opener is None:
             return ""
         try:
             opener.scroll_into_view_if_needed(timeout=3000)
@@ -3792,6 +3813,13 @@ def capture_delivery_photo(page):
             except Exception:
                 return ""
         pause(0.8, 1.6)
+        # If the click went somewhere else (it was a link, not the photo), come back and give up quietly.
+        try:
+            if "progress-tracker" not in (page.url or "") and "ship-track" not in (page.url or "") and "track" not in (page.url or "").lower():
+                page.go_back(wait_until="domcontentloaded", timeout=30000)
+                return ""
+        except Exception:
+            return ""
         # Grab the largest visible image inside the opened popup.
         dialog = first_visible(page, "[role='dialog'], .a-popover-modal, [aria-modal='true']")
         target, best_area = None, 0
@@ -3857,14 +3885,56 @@ def read_tracking(page, result, card_words=""):
         if not any(p in low for p in ["not yet shipped", "not yet dispatched", "preparing for shipment", "preparing to ship", "label created", "not yet been shipped"]):
             result["state"] = "shipped"
     result["screenshot"] = picture(page, card_only=True)
-    # If the parcel is delivered and Amazon left a delivery photo, use that photo as the proof instead of the
-    # page card — it's the real "left at the door" picture. Falls back to the card shot if there's no photo.
+    # A delivered parcel gets TWO pictures, sent separately:
+    #   1. "screenshot": the delivered view — the status card ("Delivered today · left near the front door") with
+    #      the map — cropped below Amazon's header so no account name or navigation shows.
+    #   2. "delivery_photo_image": Amazon's own delivery photo, opened full size and captured on its own, so the
+    #      client has a clear picture to hand a buyer. No photo on the page → delivery_photo is False.
+    # It also reads where the parcel was left and, when the page says it, the delivery time.
     if result.get("state") == "delivered":
+        view = delivery_view_shot(page)
+        if view:
+            result["screenshot"] = view
+        left = re.search(r"(Your package was [^.]{4,110}\.|Package was [^.]{4,110}\.|Handed [^.]{4,110}\.|Left [^.]{4,110}\.)", words)
+        if left:
+            result["delivered_where"] = left.group(1).strip()[:140]
+        at = re.search(r"Delivered[^.]{0,90}?(\d{1,2}:\d{2}\s?[AaPp]\.?[Mm]\.?)", words)
+        if at:
+            result["delivered_time"] = at.group(1).strip()
         photo = capture_delivery_photo(page)
         if photo:
-            result["screenshot"] = photo
+            result["delivery_photo_image"] = photo
             result["delivery_photo"] = True
+        else:
+            result["delivery_photo"] = False
     return result
+
+
+def delivery_view_shot(page):
+    """The delivered tracking view (status card + map) with Amazon's header cropped off. A page screenshot never
+    includes the browser's address bar; the crop also removes Amazon's own navigation, which shows the account
+    name. If the header cannot be found, returns '' so the caller keeps the safe card-only picture."""
+    try:
+        page.evaluate("window.scrollTo(0, 0)")
+        pause(0.4, 0.9)
+        box = page.evaluate("""() => {
+          let bottom = 0;
+          for (const s of ['#navbar', '#navbar-main', '#nav-belt', '#nav-main', '#nav-subnav', 'header']) {
+            for (const e of document.querySelectorAll(s)) {
+              if (e.offsetParent === null) continue;
+              const r = e.getBoundingClientRect();
+              if (r.top < 200 && r.bottom > bottom && r.bottom < window.innerHeight * 0.45) bottom = r.bottom;
+            }
+          }
+          return {top: Math.ceil(bottom), w: window.innerWidth, h: window.innerHeight};
+        }""")
+        top, width, height = int(box.get("top") or 0), int(box.get("w") or 0), int(box.get("h") or 0)
+        if top <= 0 or width < 300 or height - top < 220:
+            return ""
+        clip = {"x": 0, "y": top, "width": width, "height": height - top}
+        return base64.b64encode(page.screenshot(type="jpeg", quality=78, clip=clip)).decode()
+    except Exception:
+        return ""
 
 
 def order_summary_text(page):

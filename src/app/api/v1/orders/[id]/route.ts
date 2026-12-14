@@ -27,7 +27,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const events = (Array.isArray(data.events) ? data.events : []).filter((e: any) => SHOWN.includes(e.type)).map((e: any) => ({ type: e.type, created_at: e.created_at }));
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const proofs = bought ? (Array.isArray(data.proofs) ? data.proofs : []).filter((p: any) => ['ordered', 'shipped', 'delivered'].includes(p.kind)) : [];
+    const proofs = bought ? (Array.isArray(data.proofs) ? data.proofs : []).filter((p: any) => ['ordered', 'shipped', 'delivered', 'delivery_photo'].includes(p.kind)) : [];
     const shipment = data.shipment ? { ...data.shipment, status: order.status } : null;
     return NextResponse.json({ order, events, shipment, proofs });
   } catch {

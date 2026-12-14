@@ -208,7 +208,7 @@ export default async function DocsPage() {
             ['order.delivered', 'Delivered.'],
             ['order.issue', 'The order could not be completed. issue_reason is always "Could not order this item - try again". Send the same order again with auto_order to retry it.'],
             ['order.cancelled', 'Cancelled before buying.'],
-            ['order.proof', 'A screenshot of a milestone: proof.kind (ordered, shipped, delivered) and proof.image_jpeg_base64.'],
+            ['order.proof', 'A screenshot of a milestone: proof.kind (ordered, shipped, delivered, delivery_photo) and proof.image_jpeg_base64. A delivery sends two: delivered (the status card and map, with when and where it was left in proof.note) and, when Amazon took one, delivery_photo (the full-size photo of the parcel).'],
             ['ping', 'A test pulse.'],
           ]}
         />
