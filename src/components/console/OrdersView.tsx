@@ -98,6 +98,16 @@ function isInvalidAddress(o: OpsOrder): boolean {
   return (o.issue_reason ?? '').toLowerCase().startsWith('invalid address');
 }
 
+/** A closed order whose exact cause is known gets that cause as its label, in grey: "cancelled by amazon",
+ *  "cancelled by user" (the client cancelled before it was on an account), "invalid address". Any other closed
+ *  order keeps the plain status. Returns '' when there is no exact label. */
+function closedLabel(o: OpsOrder): string {
+  if (isInvalidAddress(o)) return 'invalid address';
+  if (isAmazonCancelled(o)) return 'cancelled by amazon';
+  if (o.status === 'cancelled' && (o.issue_reason ?? '').toLowerCase().startsWith('cancelled by user')) return 'cancelled by user';
+  return '';
+}
+
 type Action = 'retry' | 'hold' | 'cancel';
 
 function allowed(o: OpsOrder, action: Action): boolean {
@@ -411,7 +421,7 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                 <td className={DS_TD}>
                   <span
                     className={`${CHIP} ${statusChipClasses(
-                      isUnfunded(o) || isInvalidAddress(o)
+                      isUnfunded(o) || closedLabel(o)
                         ? 'muted'
                         : isWaiting(o)
                           ? 'pink'
@@ -425,7 +435,7 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                     )}`}
                     title={[isUnfunded(o) ? 'Client needs to fund their account — nothing will order until they do' : isWaiting(o) ? 'Waiting for an account to open up — it will order automatically when one frees, a cooldown ends, or the day resets' : o.needs_attention && !needsHelp(o) ? o.attention_reason ?? 'Needs attention' : o.return_state === 'in_progress' ? 'Return in progress — DiceDrop is watching Amazon' : o.return_state === 'completed' ? 'Return received / refunded' : note].filter(Boolean).join('')}
                   >
-                    {isInvalidAddress(o) ? 'invalid address' : isUnfunded(o) ? (o.issue_reason ?? '').toLowerCase() : isWaiting(o) ? 'waiting for account' : needsHelp(o) ? 'help' : o.return_state === 'in_progress' ? 'return' : o.return_state === 'completed' ? 'returned' : o.needs_attention ? 'needs attention' : o.status}
+                    {closedLabel(o) ? closedLabel(o) : isUnfunded(o) ? (o.issue_reason ?? '').toLowerCase() : isWaiting(o) ? 'waiting for account' : needsHelp(o) ? 'help' : o.return_state === 'in_progress' ? 'return' : o.return_state === 'completed' ? 'returned' : o.needs_attention ? 'needs attention' : o.status}
                   </span>
                 </td>
                 <td className={`${DS_TD} whitespace-nowrap text-right font-mono tabular-nums`}>{money(total)}</td>
