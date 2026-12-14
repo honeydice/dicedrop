@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.81.0"
+VERSION = "0.82.0"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -1929,9 +1929,9 @@ def redeem_gift_card_job(job):
                     or (after is not None and before is not None and after > before)):
                 return {"ok": True, "balance": after, "message": "added"}
             if "already" in words and ("applied" in words or "redeemed" in words):
-                return {"ok": False, "error": "This claim code has already been applied."}
-            if any(bad in words for bad in ("not a valid", "isn't valid", "is not valid", "cannot be applied", "can't be applied", "unable to")):
-                return {"ok": False, "error": "Amazon rejected the claim code: " + page_words(page, 160)}
+                return {"ok": False, "error": "This claim code has already been applied." + ((" Amazon said: " + said[:200]) if said else "")}
+            if any(bad in words for bad in ("not a valid", "isn't valid", "is not valid", "is invalid", "code is invalid", "cannot be applied", "can't be applied", "unable to")):
+                return {"ok": False, "error": "Amazon rejected the claim code: " + (said[:200] if said else page_words(page, 160))}
             # The redeem page was ambiguous (Amazon sometimes bounces to a plain page after Apply). Confirm the
             # truth on the balance/activity page: a higher balance, or a "Gift Card added" row with this code.
             try:
