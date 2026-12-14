@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.82.0"
+VERSION = "0.83.0"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -6704,6 +6704,23 @@ def cart_only_job(job):
                         call("/api/worker/v1/orders/" + str(job.get("id")) + "/check", seen)
                     except Exception as failure:
                         log("could not save the order's first look: " + str(failure)[:200])
+                # The very last thing before this browser closes: read the account's real gift-card balance.
+                # DiceDrop sets its own count for the account to this number, so the two never drift apart.
+                try:
+                    stage[0] = "reading the balance after the order"
+                    page.goto(GC_BALANCE_PAGE, wait_until="domcontentloaded", timeout=60000)
+                    pause(1.5, 2.5)
+                    left = read_gc_balance(page)
+                    if left is not None:
+                        call("/api/worker/v1/orders/" + str(job.get("id")) + "/check",
+                             {"step": "balance after the order: $" + format(float(left), ".2f"), "balance_after": left}, timeout=20)
+                        log("balance after the order on " + label + ": " + str(left))
+                    else:
+                        log("balance after the order on " + label + " could not be read")
+                except Stop:
+                    raise
+                except Exception as failure:
+                    log("balance after the order could not be read: " + str(failure)[:160])
             return totals
 
         real = job.get("run_kind") == "place_order"
