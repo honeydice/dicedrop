@@ -71,9 +71,11 @@ begin
     and coalesce(o.retry_count,0) < v_cap;
   get diagnostics n = row_count;
 
-  -- 4) Recover orders parked in 'issue' by an INTERNAL failure (box/Multilogin/proxy/timeout), nothing
-  --    placed, still under the cap. Real Amazon problems are left for a human. Blame the account and
-  --    re-queue onto a different one.
+  -- 4) Recover orders parked in 'issue' by an INTERNAL failure (box/Multilogin/proxy/timeout) — but ONLY
+  --    if the client was NEVER told. If an error webhook (order.issue / insufficient / cancelled) has been
+  --    DELIVERED to the client, the order is in client-visible limbo: we must NOT silently re-order it (the
+  --    client may have ordered it themselves or chosen to cancel). It re-runs only when the client retries
+  --    from DiceOps. Real Amazon problems are also left for a human.
   update public.orders o set
     failed_accounts = case
       when o.buyer_account_id is not null
@@ -82,13 +84,19 @@ begin
       else coalesce(o.failed_accounts,'{}'::uuid[]) end,
     retry_count = coalesce(o.retry_count,0) + 1,
     status='pending', buyer_account_id=null, box_id=null, claimed_at=null,
-    run_note='Auto-retrying after a box/browser failure',
+    run_note='Auto-retrying after a box/browser failure (client not yet notified)',
     auto_order_at = now() + interval '1 minute',
     issue_reason=null, held_reason=null, needs_attention=false, attention_reason=null,
     metadata = coalesce(o.metadata,'{}'::jsonb) - 'unfunded_since', updated_at=now()
   where o.status='issue' and o.amazon_order_id is null
     and coalesce(o.retry_count,0) < v_cap
     and o.updated_at < now() - interval '3 minutes'
+    and coalesce(o.metadata->>'awaiting_client','') <> 'true'
+    and not exists (
+      select 1 from public.webhook_deliveries w
+      where w.order_id = o.id
+        and w.event in ('order.issue','order.insufficient_funds','order.insufficient_credits','order.cancelled')
+        and w.sent_at is not null)
     and (o.issue_reason is null
          or o.issue_reason ilike '%multilogin%' or o.issue_reason ilike '%did not start%'
          or o.issue_reason ilike '%404%' or o.issue_reason ilike '%not found%'
