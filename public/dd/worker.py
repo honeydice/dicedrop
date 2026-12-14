@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.77.0"
+VERSION = "0.78.0"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -2078,12 +2078,33 @@ def click_text(page, texts):
     return False
 
 
+_ticking = threading.local()
+
+
 def settle(page):
     try:
         page.wait_for_load_state("domcontentloaded", timeout=45000)
     except Exception:
         pass
     pause(1.5, 3.0)
+    # Amazon's "Check the box to continue · I am human" page is ticked wherever it shows up, on any page,
+    # in any kind of job. (The guard stops this from calling itself while it is ticking.)
+    if getattr(_ticking, "on", False):
+        return
+    _ticking.on = True
+    try:
+        if human_check(page) and pass_human_checkbox(page):
+            log("ticked Amazon's \"I am human\" box and carried on")
+            try:
+                p = current_job.get("progress")
+                if p:
+                    p(note="ticked Amazon's \"I am human\" box")
+            except Exception:
+                pass
+    except Exception:
+        pass
+    finally:
+        _ticking.on = False
 
 
 def pick_saved_account(page, secrets):
