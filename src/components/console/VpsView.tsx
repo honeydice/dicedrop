@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { deleteBox, rotateBoxToken, serverPower, setBoxState, syncContabo, type Result } from '@/app/(console)/actions';
 import { timeAgo } from '@/lib/format';
 import type { BoxState, OpsBox, OpsBoxes } from '@/lib/types';
-import { Badge, btn, btnAccent, btnDanger, Card, Dot, ErrorNote, PageHead, sessionLabel, sessionTone, Tile, TONE } from './ui';
+import { AccessHead, Badge, btnSq as btn, btnAccentSq as btnAccent, btnDangerSq as btnDanger, Card, Dot, ErrorNote, type HeadStat, sessionLabel, sessionTone, TONE } from './ui';
 import { usePaged } from './Pager';
 import { useLive, useNow } from './useLive';
 
@@ -95,28 +95,30 @@ export function VpsView({ initial, initialError, perBox = 5 }: { initial: OpsBox
 
   return (
     <>
-      <PageHead title="VPS">
+      <AccessHead
+        title="VPS"
+        meta={`${online} of ${data.boxes.length} online`}
+        stats={[
+          { label: 'Boxes online', value: `${online} / ${data.boxes.length}`, tone: data.boxes.length > 0 && online === data.boxes.length ? 'good' : online < data.boxes.length ? 'warn' : undefined },
+          ...((deadBoxes > 0 ? [{ label: 'Dead boxes', value: String(deadBoxes), tone: 'bad', hint: 'host gone/down' }] : []) as HeadStat[]),
+          { label: 'Ordering now', value: String(working), hint: 'in checkout' },
+          { label: 'Waiting in line', value: String(data.pending_total), tone: 'accent', hint: 'pending orders' },
+          { label: 'Placed today', value: String(placedToday) },
+        ]}
+      >
         {data.contabo?.connected ? (
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="font-mono text-xs text-muted">
-              contabo synced {data.contabo.last_sync_at && now ? timeAgo(data.contabo.last_sync_at, now) : 'never'}
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            <span className="font-mono text-[11px] text-muted">
+              synced {data.contabo.last_sync_at && now ? timeAgo(data.contabo.last_sync_at, now) : 'never'}
             </span>
             <button type="button" disabled={busy} className={btn} onClick={() => void run(() => syncContabo())}>
               Sync servers
             </button>
           </div>
         ) : null}
-      </PageHead>
+      </AccessHead>
       {data.contabo?.connected && data.contabo.last_sync_error ? <ErrorNote message={`Contabo sync: ${data.contabo.last_sync_error}`} /> : null}
       <ErrorNote message={error} />
-
-      <section aria-label="Fleet" className="mb-5 flex flex-wrap gap-3">
-        <Tile label="Boxes online" value={`${online} / ${data.boxes.length}`} tone={data.boxes.length > 0 && online === data.boxes.length ? 'good' : online < data.boxes.length ? 'warn' : undefined} />
-        {deadBoxes > 0 ? <Tile label="Dead boxes" value={String(deadBoxes)} tone="bad" hint="host server gone/down — rebuild or remove" /> : null}
-        <Tile label="Ordering now" value={String(working)} hint="orders in checkout" />
-        <Tile label="Waiting in line" value={String(data.pending_total)} tone="accent" hint="pending orders" />
-        <Tile label="Placed today" value={String(placedToday)} />
-      </section>
 
 
       {data.boxes.length === 0 ? (
