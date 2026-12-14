@@ -162,9 +162,11 @@ begin
     and a.last_error_at <= now() - interval '45 minutes';
   get diagnostics r = row_count;
 
-  -- (C) FLAG the silent ones: unreachable past ~2h (a retry has already failed) but still displaying as
-  --     signed_in → turn it red (needs_sign_in) so a broken account stops hiding behind a green status.
-  --     The worker's next successful sign-in flips it back and clears the flag automatically.
+  -- (C) FLAG as 'needs_sign_in' ONLY when the failure is genuinely an Amazon SIGN-IN / session problem.
+  --     A box/Multilogin/proxy failure ("agent did not start", 404, timeout) is infrastructure — the
+  --     account is still signed in, so flagging it "sign-in needed" is wrong and alarming (it opens fine
+  --     when you check it by hand). Those are left signed_in and silently re-verified by (B). Only a real
+  --     sign-in error turns the account red; the worker's next successful sign-in clears it automatically.
   update public.buyer_accounts a
   set session_state = 'needs_sign_in'
   where a.stage = 'live'
@@ -176,7 +178,23 @@ begin
     and a.last_error is not null
     and a.last_error_at is not null
     and a.last_error_at >= coalesce(a.last_seen_at, 'epoch'::timestamptz)
-    and a.last_error_at <= now() - interval '2 hours';
+    and a.last_error_at <= now() - interval '2 hours'
+    and (a.last_error ilike '%sign-in%' or a.last_error ilike '%sign in%'
+         or a.last_error ilike '%signin%' or a.last_error ilike '%log in%'
+         or a.last_error ilike '%login%' or a.last_error ilike '%password%'
+         or a.last_error ilike '%session%' or a.last_error ilike '%asking this account%'
+         or a.last_error ilike '%not signed in%')
+    and a.last_error not ilike '%multilogin%'
+    and a.last_error not ilike '%agent did not start%'
+    and a.last_error not ilike '%did not start%'
+    and a.last_error not ilike '%box%'
+    and a.last_error not ilike '%proxy%'
+    and a.last_error not ilike '%browser%'
+    and a.last_error not ilike '%404%'
+    and a.last_error not ilike '%timeout%'
+    and a.last_error not ilike '%timed out%'
+    and a.last_error not ilike '%network%'
+    and a.last_error not ilike '%processing%';
   get diagnostics f = row_count;
 
   return n + r + f;
