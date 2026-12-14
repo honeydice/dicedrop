@@ -10,7 +10,7 @@ type Staged = { brand: string; value: number; code: string };
 type Parsed = { rows: Staged[]; dup: number; bad: number };
 
 const DENOMS = [10, 25, 50];
-const STATUSES: OpsCard['status'][] = ['new', 'assigned', 'used', 'lost'];
+const STATUSES: OpsCard['status'][] = ['paused', 'new', 'assigned', 'used', 'lost'];
 const FILTERS: Array<'all' | OpsCard['status']> = ['all', ...STATUSES];
 const DENFILTERS: Array<'all' | number> = ['all', ...DENOMS];
 
@@ -71,7 +71,7 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
   const s = data.stats;
 
   // Default order when no column sort is active: New first, then Assigned, then used/empty, then lost.
-  const STATUS_RANK: Record<OpsCard['status'], number> = { new: 0, assigned: 1, used: 2, lost: 3 };
+  const STATUS_RANK: Record<OpsCard['status'], number> = { paused: -1, new: 0, assigned: 1, used: 2, lost: 3 };
   const remainingVal = (c: OpsCard) => (c.status === 'new' ? c.face_value : c.status === 'used' ? 0 : c.remaining);
 
   const rows = useMemo(() => {
@@ -160,6 +160,28 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
     }
   }
 
+  // A paused card: put it back in use, swap in a replacement code from the issuer, or write it off.
+  const [replacing, setReplacing] = useState('');
+  const [newCode, setNewCode] = useState('');
+  async function reviewCard(id: string, action: 'activate' | 'replace' | 'lost' | 'pause', code?: string) {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const { error: rpcErr } = await supabase.rpc('dd_ops_card_review', { p_card: id, p_action: action, p_code: code ?? null });
+      if (rpcErr) setMsg({ text: rpcErr.message, tone: 'warn' });
+      else {
+        setMsg({ text: action === 'activate' ? 'Card activated.' : action === 'replace' ? 'Code replaced · card is back in use.' : action === 'pause' ? 'Card paused.' : 'Card written off.', tone: 'ok' });
+        setReplacing('');
+        setNewCode('');
+        setRevealed((m) => { const n = { ...m }; delete n[id]; return n; });
+      }
+      await refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+  const pausedCards = data.cards.filter((c) => c.status === 'paused');
+
   async function reveal(id: string) {
     const { data: code } = await supabase.rpc('dd_cards_reveal', { p_id: id });
     if (code) setRevealed((m) => ({ ...m, [id]: String(code) }));
@@ -185,6 +207,17 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
         ]}
       />
       <ErrorNote message={error} />
+
+      {pausedCards.length ? (
+        <button
+          type="button"
+          onClick={() => setFilt('paused')}
+          className="mb-4 block w-full border px-4 py-3 text-left font-mono text-[13px] font-bold"
+          style={{ borderColor: '#dc2626', background: 'rgba(220,38,38,0.12)', color: '#f87171' }}
+        >
+          ⚠ {pausedCards.length} gift card{pausedCards.length === 1 ? ' is' : 's are'} paused for review · Amazon rejected {pausedCards.length === 1 ? 'it' : 'them'} twice · click to see {pausedCards.length === 1 ? 'it' : 'them'}, then activate or replace
+        </button>
+      ) : null}
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <input
@@ -350,7 +383,30 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
                     </td>
                     <td className={`${DS_TD} font-mono font-semibold`}>{money2(c.face_value)}</td>
                     <td className={DS_TD}>
-                      <span className={`inline-block border px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${cardStatusClasses(c.status)}`}>{c.status}</span>
+                      <span className={`inline-block border px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${cardStatusClasses(c.status)}`} title={c.note ?? undefined}>{c.status}</span>
+                      {c.status === 'paused' ? (
+                        <span className="ml-2 inline-flex flex-wrap items-center gap-1.5 align-middle">
+                          {replacing === c.id ? (
+                            <>
+                              <input
+                                autoFocus
+                                value={newCode}
+                                onChange={(e) => setNewCode(e.target.value)}
+                                placeholder="replacement code"
+                                className="w-44 border border-edge bg-ink px-2 py-0.5 font-mono text-[11px] text-fg"
+                              />
+                              <button className="border border-accent bg-accent px-2 py-0.5 font-mono text-[10px] text-onaccent disabled:opacity-40" disabled={busy || newCode.trim().length < 8} onClick={() => reviewCard(c.id, 'replace', newCode)}>save</button>
+                              <button className="border border-edge bg-raised px-2 py-0.5 font-mono text-[10px] text-muted" onClick={() => { setReplacing(''); setNewCode(''); }}>cancel</button>
+                            </>
+                          ) : (
+                            <>
+                              <button className="border border-accent bg-accent px-2 py-0.5 font-mono text-[10px] text-onaccent disabled:opacity-40" disabled={busy} title="The card is fine: put it back in use. It gets two fresh tries." onClick={() => reviewCard(c.id, 'activate')}>activate</button>
+                              <button className="border border-edge bg-raised px-2 py-0.5 font-mono text-[10px] text-soft hover:text-fg disabled:opacity-40" disabled={busy} title="Enter the replacement code from the card issuer" onClick={() => { setReplacing(c.id); setNewCode(''); }}>replace</button>
+                              <button className="border border-dangerline bg-raised px-2 py-0.5 font-mono text-[10px] text-bad disabled:opacity-40" disabled={busy} title="Write this card off as a loss" onClick={() => reviewCard(c.id, 'lost')}>write off</button>
+                            </>
+                          )}
+                        </span>
+                      ) : null}
                     </td>
                     <td className={`${DS_TD} font-mono text-muted`}>{c.account_label ?? '—'}</td>
                     <td className={`${DS_TD} font-mono ${c.status === 'used' || c.status === 'lost' ? 'text-bad' : ''}`}>

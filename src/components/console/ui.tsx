@@ -55,6 +55,8 @@ export function cardStatusClasses(status: string): string {
       return 'border-muted/45 bg-muted/10 text-muted';
     case 'lost':
       return 'border-bad/45 bg-bad/10 text-bad';
+    case 'paused':
+      return 'border-warn/60 bg-warn/15 text-warn';
     default:
       return 'border-line bg-raised text-soft';
   }

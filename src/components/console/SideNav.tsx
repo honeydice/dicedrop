@@ -19,12 +19,13 @@ export function SideNav() {
   // Live counts that drive the red badges: orders needing attention, and flagged/stuck accounts.
   const { data: attention } = useLive<number>('dd_ops_attention_count', undefined, 0, '', 30000);
   const { data: flaggedAccts } = useLive<number>('dd_ops_flagged_accounts_count', undefined, 0, '', 30000);
+  const { data: pausedCards } = useLive<number>('dd_ops_paused_cards_count', undefined, 0, '', 30000);
   return (
     <nav aria-label="Console" className="-mx-3 flex flex-row gap-1 overflow-x-auto px-3 [scrollbar-width:none] md:mx-0 md:flex-col md:overflow-visible md:px-0 [&::-webkit-scrollbar]:hidden">
       {ITEMS.map((item) => {
         const active = path === item.href || path.startsWith(item.href + '/');
-        const attn = item.href === '/orders' ? Number(attention) || 0 : item.href === '/accounts' ? Number(flaggedAccts) || 0 : 0;
-        const attnTitle = item.href === '/accounts' ? `${attn} account${attn === 1 ? '' : 's'} flagged or stuck` : `${attn} order${attn === 1 ? '' : 's'} need attention`;
+        const attn = item.href === '/orders' ? Number(attention) || 0 : item.href === '/accounts' ? Number(flaggedAccts) || 0 : item.href === '/funding' ? Number(pausedCards) || 0 : 0;
+        const attnTitle = item.href === '/funding' ? `${attn} gift card${attn === 1 ? '' : 's'} paused for review` : item.href === '/accounts' ? `${attn} account${attn === 1 ? '' : 's'} flagged or stuck` : `${attn} order${attn === 1 ? '' : 's'} need attention`;
         return (
           <Link
             key={item.href}

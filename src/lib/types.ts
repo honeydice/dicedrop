@@ -400,10 +400,12 @@ export interface OpsCard {
   brand: string;
   face_value: number;
   code_mask: string;
-  status: 'new' | 'assigned' | 'used' | 'lost';
+  status: 'new' | 'assigned' | 'used' | 'lost' | 'paused';
   account_label: string | null;
   remaining: number;
   batch: string | null;
+  note?: string | null;
+  rejections?: number;
   loaded: string;
 }
 
@@ -412,6 +414,7 @@ export interface OpsCards {
   stats: {
     new_balance: number;
     new_count: number;
+    paused_count?: number;
     total_cards: number;
     assigned_balance: number;
     assigned_accounts: number;
