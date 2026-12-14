@@ -408,6 +408,10 @@ export interface OpsCard {
   rejections?: number;
   supplier?: string | null;
   supplier_order?: string | null;
+  amazon_said?: string | null;
+  has_proof?: boolean;
+  reject_account?: string | null;
+  reject_at?: string | null;
   loaded: string;
 }
 

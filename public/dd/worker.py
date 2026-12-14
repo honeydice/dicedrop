@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.83.0"
+VERSION = "0.84.0"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -1925,13 +1925,25 @@ def redeem_gift_card_job(job):
             said = redeem_message(page)
             words = words + " " + said.lower()
             after = read_gc_balance(page)
+            # Proof for the card issuer: a picture of Amazon's answer, taken right here on the redeem page (Amazon's
+            # header with the account name is cropped off). Only kept when the card does not go on.
+            proof = [""]
+
+            def keep_proof():
+                if not proof[0]:
+                    try:
+                        proof[0] = delivery_view_shot(page) or picture(page, card_only=False) or ""
+                    except Exception:
+                        proof[0] = ""
+                return proof[0]
             if ("was added to your" in words or "has been added" in words or "added to your account" in words
                     or (after is not None and before is not None and after > before)):
                 return {"ok": True, "balance": after, "message": "added"}
             if "already" in words and ("applied" in words or "redeemed" in words):
-                return {"ok": False, "error": "This claim code has already been applied." + ((" Amazon said: " + said[:200]) if said else "")}
+                return {"ok": False, "error": "This claim code has already been applied." + ((" Amazon said: " + said[:200]) if said else ""), "said": said, "proof": keep_proof(), "rejected": True}
             if any(bad in words for bad in ("not a valid", "isn't valid", "is not valid", "is invalid", "code is invalid", "cannot be applied", "can't be applied", "unable to")):
-                return {"ok": False, "error": "Amazon rejected the claim code: " + (said[:200] if said else page_words(page, 160))}
+                return {"ok": False, "error": "Amazon rejected the claim code: " + (said[:200] if said else page_words(page, 160)), "said": said, "proof": keep_proof(), "rejected": True}
+            keep_proof()  # before leaving the redeem page for the balance page
             # The redeem page was ambiguous (Amazon sometimes bounces to a plain page after Apply). Confirm the
             # truth on the balance/activity page: a higher balance, or a "Gift Card added" row with this code.
             try:
@@ -1952,7 +1964,7 @@ def redeem_gift_card_job(job):
                 raise
             except Exception:
                 pass
-            return {"ok": False, "error": "Redeem result unclear: " + (("Amazon said: " + said) if said else page_words(page, 1400)[330:])[:600]}
+            return {"ok": False, "error": "Redeem result unclear: " + (("Amazon said: " + said) if said else page_words(page, 1400)[330:])[:600], "said": said, "proof": proof[0]}
 
         result, error, shot, _ = run_in_account_browser(
             label, lambda text: report(label, note=text), work, reason="redeem",
@@ -1964,7 +1976,9 @@ def redeem_gift_card_job(job):
             log("redeem for " + label + " ok (balance " + str(result.get("balance")) + ")")
         else:
             msg = error or (result.get("error") if result else "") or "redeem failed"
-            say(ok=False, error=msg, screenshot=(shot or ""))
+            say(ok=False, error=msg, screenshot=(shot or ""),
+                amazon_said=((result or {}).get("said") or ""), reject_shot=((result or {}).get("proof") or ""),
+                rejected=bool((result or {}).get("rejected")))
             report(label, note="gift card not added", error=str(msg)[:300], screenshot=shot)
             log("redeem for " + label + " failed: " + str(msg)[:160])
     except Exception as failure:

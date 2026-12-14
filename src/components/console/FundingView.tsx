@@ -80,6 +80,13 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
   const [supplier, setSupplier] = useState('');
   const [supOrder, setSupOrder] = useState('');
   const [sourcing, setSourcing] = useState('');
+  // Amazon's answer for a rejected card: its words and the picture taken on the redeem page, for the card issuer.
+  const [proof, setProof] = useState<{ image: string | null; said: string | null; at: string | null; account: string | null; code_tail: string; supplier: string | null; supplier_order: string | null; face: number } | null>(null);
+  async function openProof(id: string) {
+    const { data: res, error: rpcErr } = await supabase.rpc('dd_ops_card_proof', { p_card: id });
+    if (rpcErr || !res) setMsg({ text: rpcErr?.message ?? 'That proof could not be loaded.', tone: 'warn' });
+    else setProof(res as NonNullable<typeof proof>);
+  }
   const [srcSupplier, setSrcSupplier] = useState('');
   const [srcOrder, setSrcOrder] = useState('');
   const [busy, setBusy] = useState(false);
@@ -254,6 +261,35 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
         ]}
       />
       <ErrorNote message={error} />
+      {proof ? (
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 p-4 sm:p-10" onMouseDown={(e) => e.target === e.currentTarget && setProof(null)}>
+          <div role="dialog" aria-modal="true" aria-label="What Amazon said about this card" className="w-full max-w-4xl overflow-hidden border border-line bg-panel">
+            <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3">
+              <div className="font-mono text-[12px] text-soft">
+                <div className="font-bold text-fg">card ending {proof.code_tail} · {money2(proof.face)} · Amazon would not accept it</div>
+                <div className="mt-1 text-muted">
+                  {proof.account ? `tried on ${proof.account}` : ''}{proof.at ? ` · ${new Date(proof.at).toLocaleString()}` : ''}
+                  {proof.supplier_order ? ` · ${proof.supplier ? proof.supplier + ' ' : ''}order ${proof.supplier_order}` : ''}
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                {proof.image ? (
+                  <a className={btn} href={`data:image/jpeg;base64,${proof.image}`} download={`amazon-rejected-card-${proof.code_tail}.jpg`}>download screenshot</a>
+                ) : null}
+                <button type="button" className={btn} onClick={() => setProof(null)}>close</button>
+              </div>
+            </div>
+            <p className="m-0 border-b border-line px-4 py-3 font-mono text-[13px] text-fg">
+              <span className="text-muted">Amazon said: </span>{proof.said || 'no message was captured for this card yet'}
+            </p>
+            {proof.image ? (
+              <img src={`data:image/jpeg;base64,${proof.image}`} alt={`Amazon's answer for the card ending ${proof.code_tail}`} className="block w-full" />
+            ) : (
+              <p className="m-0 px-4 py-6 font-mono text-[12px] text-muted">No screenshot yet. One is saved automatically the next time this card is tried: press activate and it will be captured if Amazon rejects it again.</p>
+            )}
+          </div>
+        </div>
+      ) : null}
 
       {pausedCards.length ? (
         <button
@@ -440,6 +476,15 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
                     <td className={`${DS_TD} font-mono font-semibold`}>{money2(c.face_value)}</td>
                     <td className={DS_TD}>
                       <span className={`inline-block border px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${cardStatusClasses(c.status)}`} title={c.note ?? undefined}>{c.status}</span>
+                      {c.amazon_said || c.has_proof ? (
+                        <button
+                          className="ml-2 border border-edge bg-raised px-2 py-0.5 font-mono text-[10px] text-soft hover:text-fg"
+                          title={c.amazon_said ? `Amazon said: ${c.amazon_said}` : 'What Amazon showed when this card was tried'}
+                          onClick={() => openProof(c.id)}
+                        >
+                          {c.has_proof ? 'what Amazon said · screenshot' : 'what Amazon said'}
+                        </button>
+                      ) : null}
                       {c.status === 'paused' ? (
                         <span className="ml-2 inline-flex flex-wrap items-center gap-1.5 align-middle">
                           {replacing === c.id ? (
