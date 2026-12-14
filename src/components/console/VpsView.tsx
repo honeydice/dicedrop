@@ -1,10 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { deleteBox, rotateBoxToken, serverPower, setBoxState, syncContabo, type Result } from '@/app/(console)/actions';
 import { timeAgo } from '@/lib/format';
 import type { BoxState, OpsBox, OpsBoxes } from '@/lib/types';
-import { AccessHead, Badge, btnSq as btn, btnAccentSq as btnAccent, btnDangerSq as btnDanger, Card, Dot, ErrorNote, type HeadStat, sessionLabel, sessionTone, TONE } from './ui';
+import { AccessHead, Badge, btnSq as btn, btnAccentSq as btnAccent, btnDangerSq as btnDanger, Card, CHIP, type ChipTone, Dot, ErrorNote, type HeadStat, sessionLabel, sessionTone, statusChipClasses, TONE } from './ui';
 import { usePaged } from './Pager';
 import { useLive, useNow } from './useLive';
 
@@ -30,15 +30,15 @@ function serverTone(status: string | null): string {
 }
 
 // One plain status word per box for the row, worst-first so a problem never hides behind "online".
-function boxStatus(b: OpsBox): { text: string; tone: string } {
-  if (b.server_status === 'gone') return { text: 'Server gone', tone: TONE.bad };
-  if (b.server_status === 'stopped') return { text: 'Server off', tone: TONE.bad };
-  if (b.server_status === 'error') return { text: 'Server error', tone: TONE.bad };
-  if (b.connection === 'never') return { text: 'Never connected', tone: TONE.muted };
-  if (b.connection === 'offline') return { text: 'Offline', tone: TONE.bad };
-  if (b.desired_state === 'pause') return { text: 'Paused', tone: TONE.warn };
-  if (b.desired_state === 'drain') return { text: 'Draining', tone: TONE.warn };
-  return { text: 'Online', tone: TONE.good };
+function boxStatus(b: OpsBox): { text: string; tone: ChipTone } {
+  if (b.server_status === 'gone') return { text: 'Server gone', tone: 'bad' };
+  if (b.server_status === 'stopped') return { text: 'Server off', tone: 'bad' };
+  if (b.server_status === 'error') return { text: 'Server error', tone: 'bad' };
+  if (b.connection === 'never') return { text: 'Never connected', tone: 'muted' };
+  if (b.connection === 'offline') return { text: 'Offline', tone: 'bad' };
+  if (b.desired_state === 'pause') return { text: 'Paused', tone: 'warn' };
+  if (b.desired_state === 'drain') return { text: 'Draining', tone: 'warn' };
+  return { text: 'Online', tone: 'good' };
 }
 
 function specs(b: OpsBox): string {
@@ -52,6 +52,13 @@ function specs(b: OpsBox): string {
 
 // Boxes always install from the public address, whichever address the console is open on.
 const SITE_URL = 'https://dicedrop.vercel.app';
+
+// Datasheet cell classes — copied verbatim from the Orders / Accounts tables so the VPS grid matches them.
+const DS_TH = 'sticky top-0 z-[1] bg-panel p-0';
+const DS_TH_INNER =
+  'block px-2.5 py-2 text-left text-[11px] font-bold text-soft bg-panel border-r border-line border-b border-edge shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]';
+const DS_TD = 'px-2.5 h-11 border-b border-line border-r border-divider text-[12px] align-middle';
+const CHIP_COLOR: Record<ChipTone, string> = { good: TONE.good, warn: TONE.warn, bad: TONE.bad, accent: TONE.accent, muted: TONE.muted, violet: 'rgb(var(--violet))', pink: 'rgb(var(--pink))' };
 
 export function VpsView({ initial, initialError, perBox = 5 }: { initial: OpsBoxes; initialError: string; perBox?: number }) {
   const { data, error, setError, refresh } = useLive<OpsBoxes>('dd_ops_boxes', undefined, initial, initialError, 5000);
@@ -131,15 +138,19 @@ export function VpsView({ initial, initialError, perBox = 5 }: { initial: OpsBox
 
       {data.boxes.length > 0 ? (
       <Card title="GET /vps" right={<Badge>{data.boxes.length}</Badge>}>
-        {/* Column header — one clean row like the Orders / Accounts tabs. Hidden on phones, where each row stacks. */}
-        <div className="hidden flex-wrap items-center gap-x-4 border-b border-divider px-5 py-2 font-mono text-[11px] uppercase tracking-wide text-soft sm:flex">
-          <span className="min-w-[150px]">Box</span>
-          <span className="min-w-[72px]">Issuer</span>
-          <span className="min-w-[132px]">Status</span>
-          <span className="min-w-[120px]">Last seen</span>
-          <span className="min-w-[116px]">Accounts</span>
-          <span className="ml-auto">Activity</span>
-        </div>
+        <div className="overflow-x-auto border-t border-line bg-ink shadow-[inset_0_1px_3px_rgba(0,0,0,0.35)]">
+          <table className="w-full min-w-[920px] border-separate border-spacing-0">
+            <thead>
+              <tr>
+                <th className={DS_TH}><span className={DS_TH_INNER}>Box</span></th>
+                <th className={DS_TH}><span className={DS_TH_INNER}>Issuer</span></th>
+                <th className={DS_TH}><span className={DS_TH_INNER}>Status</span></th>
+                <th className={DS_TH}><span className={DS_TH_INNER}>Last seen</span></th>
+                <th className={DS_TH}><span className={DS_TH_INNER}>Accounts</span></th>
+                <th className={DS_TH}><span className={DS_TH_INNER}>Activity</span></th>
+              </tr>
+            </thead>
+            <tbody>
         {shownBoxes.map((b) => {
           const isOpen = open === b.id;
           const attention = b.accounts.filter((x) => x.status === 'locked' || x.session_state === 'needs_sign_in' || x.session_state === 'verification' || x.session_state === 'locked').length;
@@ -148,32 +159,31 @@ export function VpsView({ initial, initialError, perBox = 5 }: { initial: OpsBox
           const st = boxStatus(b);
           const ready = b.accounts.filter((a) => a.session_state === 'signed_in' && a.status === 'active').length;
           return (
-          <div key={b.id} className="border-b border-divider last:border-b-0">
-            <button
-              type="button"
-              aria-expanded={isOpen}
-              onClick={() => setOpen(isOpen ? '' : b.id)}
-              className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 bg-transparent px-5 py-3 text-left hover:bg-raised/60"
-            >
-              <span className="flex min-w-[150px] items-center gap-2.5">
-                <Dot color={st.tone} />
-                <span className="font-mono text-[14px] text-fg">{b.name}</span>
-              </span>
-              <span className="min-w-[72px] font-mono text-[12px] text-muted">{b.provider ?? '—'}</span>
-              <span className="min-w-[132px] font-mono text-[13px] font-bold" style={{ color: st.tone }}>
-                {st.text}{problem && st.tone !== TONE.bad ? ' · attention' : ''}
-              </span>
-              <span className="min-w-[120px] font-mono text-[12px] text-muted">
-                {b.last_heartbeat && now ? `seen ${timeAgo(b.last_heartbeat, now)}` : 'never seen'}
-              </span>
-              <span className="min-w-[116px] font-mono text-[12px] text-muted">{b.accounts.length} accts · {ready} ready</span>
-              <span className="ml-auto font-mono text-[12px] text-muted">
-                {(b.working.length > 0 ? `placing ${b.working.length}` : 'idle') + ' · ' + b.placed_today + ' today'}
-              </span>
-            </button>
+          <Fragment key={b.id}>
+            <tr className="cursor-pointer bg-ink even:bg-panel/40 hover:bg-raised" onClick={() => setOpen(isOpen ? '' : b.id)}>
+              <td className={DS_TD}>
+                <span className="flex items-center gap-2">
+                  <span aria-hidden="true" className="w-3 shrink-0 font-mono text-[11px] text-muted">{isOpen ? '▾' : '▸'}</span>
+                  <Dot color={CHIP_COLOR[st.tone]} />
+                  <span className="shrink-0 font-mono text-[13px] font-medium text-fg">{b.name}</span>
+                </span>
+              </td>
+              <td className={`${DS_TD} font-mono text-muted`}>{b.provider ?? '—'}</td>
+              <td className={DS_TD}>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className={`${CHIP} ${statusChipClasses(st.tone)}`}>{st.text}</span>
+                  {problem && st.tone !== 'bad' ? <span className={`${CHIP} ${statusChipClasses('warn')}`}>attention</span> : null}
+                </span>
+              </td>
+              <td className={`${DS_TD} whitespace-nowrap font-mono text-muted`}>{b.last_heartbeat && now ? timeAgo(b.last_heartbeat, now) : 'never'}</td>
+              <td className={`${DS_TD} whitespace-nowrap font-mono text-muted`}>{b.accounts.length} · {ready} ready</td>
+              <td className={`${DS_TD} whitespace-nowrap font-mono text-muted`}>{b.working.length > 0 ? `placing ${b.working.length}` : 'idle'} · {b.placed_today} today</td>
+            </tr>
 
             {isOpen ? (
-            <div className="border-t border-divider bg-raised/40">
+            <tr>
+              <td colSpan={6} className="border-b border-line bg-raised/30 p-0">
+            <div className="bg-raised/40">
             <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
               <div className="flex items-start gap-3.5">
                 <span className="mt-[7px]">
@@ -357,10 +367,15 @@ export function VpsView({ initial, initialError, perBox = 5 }: { initial: OpsBox
               )}
             </div>
             </div>
+              </td>
+            </tr>
             ) : null}
-          </div>
+          </Fragment>
           );
         })}
+            </tbody>
+          </table>
+        </div>
         {pager}
       </Card>
       ) : null}
