@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.78.0"
+VERSION = "0.79.0"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -3906,6 +3906,152 @@ def capture_delivery_photo(page):
         return ""
 
 
+PHOTO_FIND_JS = r"""
+() => {
+  const out = [];
+  const vis = (n) => { const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(n).visibility !== 'hidden'; };
+  const near = (n) => { let t = '', e = n; for (let i = 0; i < 5 && e; i++) { t = (e.getAttribute && ((e.getAttribute('aria-label') || '') + ' ' + (e.getAttribute('data-testid') || '') + ' ' + (e.id || '') + ' ' + (e.className && e.className.baseVal === undefined ? e.className : ''))) + ' ' + t; e = e.parentElement; } return t.toLowerCase(); };
+  const add = (n, src) => {
+    if (!vis(n)) return;
+    const r = n.getBoundingClientRect();
+    if (r.width < 28 || r.height < 28 || r.width > 520 || r.height > 620) return;
+    const s = (src || '').toLowerCase();
+    if (!s || s.startsWith('data:image/svg') || /sprite|transparent-pixel|\/images\/g\/01\/|nav-|icon|logo|map|tile|staticmap/.test(s)) return;
+    const a = n.closest('a');
+    const href = a ? (a.getAttribute('href') || '').toLowerCase() : '';
+    if (/\/dp\/|\/gp\/product|\/gp\/aw\/d\//.test(href)) return;            // a product picture
+    if (n.closest('#navbar, header, footer, #navFooter, #rhf, [class*=carousel i], [data-component-type*=reco i]')) return;
+    const words = ((n.getAttribute('alt') || '') + ' ' + near(n));
+    let score = 0;
+    if (/photo|proof|pod|deliver/.test(words)) score += 5;
+    if (/photo|pod|deliver|amazonaws|s3\.|cloudfront|imageid|signature|x-amz/.test(s)) score += 4;
+    if (!/\/images\/i\//.test(s)) score += 2; else score -= 3;
+    const body = (n.closest('div,section') || document.body);
+    if (/package was|left near|handed|delivered/i.test((body.innerText || '').slice(0, 400))) score += 1;
+    n.setAttribute('data-dd-photo', String(out.length));
+    out.push({ i: out.length, score, src: src, w: Math.round(r.width), h: Math.round(r.height), alt: (n.getAttribute('alt') || '').slice(0, 40) });
+  };
+  document.querySelectorAll('img').forEach((n) => add(n, n.currentSrc || n.src));
+  document.querySelectorAll('div,span,a,button').forEach((n) => {
+    const bg = getComputedStyle(n).backgroundImage || '';
+    const m = bg.match(/url\(["']?(.*?)["']?\)/);
+    if (m && m[1]) add(n, m[1]);
+  });
+  return out;
+}
+"""
+
+PHOTO_BIG_JS = r"""
+(thumb) => {
+  let best = null, area = 0;
+  const key = (thumb || '').split('?')[0].split('/').pop();
+  document.querySelectorAll('img').forEach((n) => {
+    const r = n.getBoundingClientRect();
+    if (r.width < 220 || r.height < 220 || getComputedStyle(n).visibility === 'hidden') return;
+    const s = (n.currentSrc || n.src || '');
+    if (/sprite|map|tile|staticmap|\/images\/g\/01\//i.test(s)) return;
+    const a = n.closest('a'); const href = a ? (a.getAttribute('href') || '') : '';
+    if (/\/dp\/|\/gp\/product/i.test(href)) return;
+    const inPop = !!n.closest("[role='dialog'], [aria-modal='true'], .a-popover, .a-modal-scroller, [class*=modal i], [class*=lightbox i], [class*=overlay i]");
+    const same = key && s.indexOf(key) >= 0;
+    if (!inPop && !same) return;
+    const ar = r.width * r.height * (inPop ? 2 : 1);
+    if (ar > area) { area = ar; best = n; }
+  });
+  document.querySelectorAll('[data-dd-big]').forEach((n) => n.removeAttribute('data-dd-big'));
+  if (best) { best.setAttribute('data-dd-big', '1'); return true; }
+  return false;
+}
+"""
+
+
+def capture_delivery_photo_v2(page):
+    """Finds Amazon's delivery photo thumbnail on the opened Track page (it is a small picture, sometimes only an
+    icon), clicks it so it expands, and screenshots the expanded photo. If the expanded view cannot be found, the
+    photo's own full-size picture is opened in a spare tab and screenshotted instead. Returns base64 JPEG or ''.
+    Writes what it saw to the box log so a miss can be fixed from the log."""
+    try:
+        try:
+            page.evaluate("() => window.scrollTo(0, 0)")
+        except Exception:
+            pass
+        found = page.evaluate(PHOTO_FIND_JS) or []
+        log("delivery photo: " + str(len(found)) + " candidate picture(s): " +
+            " | ".join((str(c.get("score")) + " " + str(c.get("w")) + "x" + str(c.get("h")) + " " + str(c.get("alt") or "") + " " + str(c.get("src") or "")[:90]) for c in found[:8]))
+        found = [c for c in found if (c.get("score") or 0) >= 3]
+        if not found:
+            return ""
+        found.sort(key=lambda c: -(c.get("score") or 0))
+        pick = found[0]
+        src = str(pick.get("src") or "")
+        was = page.url or ""
+        thumb = page.locator("[data-dd-photo='" + str(pick.get("i")) + "']").first
+        shot = ""
+        try:
+            thumb.scroll_into_view_if_needed(timeout=3000)
+        except Exception:
+            pass
+        clicked = False
+        for force in (False, True):
+            try:
+                thumb.click(timeout=4000, force=force)
+                clicked = True
+                break
+            except Exception:
+                continue
+        if clicked:
+            pause(1.2, 2.2)
+            if (page.url or "") != was and "track" not in (page.url or "").lower():
+                # The click opened another page: if that page is the photo itself, take it; then come back.
+                try:
+                    big = page.locator("img").first
+                    box = big.bounding_box() if big else None
+                    if box and box["width"] >= 220 and box["height"] >= 220:
+                        shot = base64.b64encode(big.screenshot(type="jpeg", quality=80)).decode()
+                except Exception:
+                    shot = ""
+                try:
+                    page.go_back(wait_until="domcontentloaded", timeout=30000)
+                except Exception:
+                    pass
+            else:
+                for _ in range(6):
+                    try:
+                        if page.evaluate(PHOTO_BIG_JS, src):
+                            shot = base64.b64encode(page.locator("[data-dd-big='1']").first.screenshot(type="jpeg", quality=80)).decode()
+                            break
+                    except Exception:
+                        pass
+                    time.sleep(0.6)
+                try:
+                    page.keyboard.press("Escape")
+                except Exception:
+                    pass
+        if not shot and src.startswith("http"):
+            # No expanded view found: open the photo's own picture full-size in a spare tab.
+            spare = None
+            try:
+                spare = page.context.new_page()
+                spare.goto(src, wait_until="load", timeout=30000)
+                big = spare.locator("img").first
+                box = big.bounding_box()
+                if box and box["width"] >= 120 and box["height"] >= 120:
+                    shot = base64.b64encode(big.screenshot(type="jpeg", quality=80)).decode()
+            except Exception as failure:
+                log("delivery photo: could not open the picture itself: " + str(failure)[:120])
+            finally:
+                try:
+                    if spare:
+                        spare.close()
+                except Exception:
+                    pass
+        log("delivery photo: " + ("saved (" + str(len(shot) // 1366) + " KB)" if shot else "found a thumbnail but could not expand it"))
+        return shot
+    except Exception as failure:
+        log("delivery photo: " + str(failure)[:160])
+        return ""
+
+
 def read_tracking(page, result, card_words=""):
     """Reads the opened Track package page into `result`: state, delivery window, tracking number, carrier, picture."""
     import re
@@ -3956,7 +4102,7 @@ def read_tracking(page, result, card_words=""):
         at = re.search(r"Delivered[^.]{0,90}?(\d{1,2}:\d{2}\s?[AaPp]\.?[Mm]\.?)", words)
         if at:
             result["delivered_time"] = at.group(1).strip()
-        photo = capture_delivery_photo(page)
+        photo = capture_delivery_photo_v2(page) or capture_delivery_photo(page)
         if photo:
             result["delivery_photo_image"] = photo
             result["delivery_photo"] = True
