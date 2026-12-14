@@ -144,7 +144,7 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState('');
   const [busy, setBusy] = useState('');
-  const [shot, setShot] = useState<{ title: string; taken_at: string; note: string | null; image: string } | null>(null);
+  const [shot, setShot] = useState<{ title: string; taken_at: string; note: string | null; image: string; photo?: string; photo_at?: string } | null>(null);
   const [live, setLive] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -285,6 +285,14 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
             </div>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={`data:image/jpeg;base64,${shot.image}`} alt={`What the worker saw on ${shot.title}`} className="block w-full" />
+            {shot.photo ? (
+              <>
+                <p className="m-0 border-t border-line px-4 py-2.5 font-mono text-[12px] text-muted">
+                  delivery photo{shot.photo_at ? ` · ${new Date(shot.photo_at).toLocaleString()}` : ''}
+                </p>
+                <img src={`data:image/jpeg;base64,${shot.photo}`} alt={`Amazon's delivery photo for ${shot.title}`} className="mx-auto block max-h-[80vh] max-w-full" />
+              </>
+            ) : null}
           </div>
         </div>
       ) : null}
