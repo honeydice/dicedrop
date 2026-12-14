@@ -29,6 +29,18 @@ function serverTone(status: string | null): string {
   return TONE.warn;
 }
 
+// One plain status word per box for the row, worst-first so a problem never hides behind "online".
+function boxStatus(b: OpsBox): { text: string; tone: string } {
+  if (b.server_status === 'gone') return { text: 'Server gone', tone: TONE.bad };
+  if (b.server_status === 'stopped') return { text: 'Server off', tone: TONE.bad };
+  if (b.server_status === 'error') return { text: 'Server error', tone: TONE.bad };
+  if (b.connection === 'never') return { text: 'Never connected', tone: TONE.muted };
+  if (b.connection === 'offline') return { text: 'Offline', tone: TONE.bad };
+  if (b.desired_state === 'pause') return { text: 'Paused', tone: TONE.warn };
+  if (b.desired_state === 'drain') return { text: 'Draining', tone: TONE.warn };
+  return { text: 'Online', tone: TONE.good };
+}
+
 function specs(b: OpsBox): string {
   const parts = [
     b.server_cpu ? `${b.server_cpu} cores` : null,
@@ -117,37 +129,44 @@ export function VpsView({ initial, initialError, perBox = 5 }: { initial: OpsBox
 
       {data.boxes.length > 0 ? (
       <Card title="GET /vps" right={<Badge>{data.boxes.length}</Badge>}>
+        {/* Column header — one clean row like the Orders / Accounts tabs. Hidden on phones, where each row stacks. */}
+        <div className="hidden flex-wrap items-center gap-x-4 border-b border-divider px-5 py-2 font-mono text-[11px] uppercase tracking-wide text-soft sm:flex">
+          <span className="min-w-[150px]">Box</span>
+          <span className="min-w-[72px]">Issuer</span>
+          <span className="min-w-[132px]">Status</span>
+          <span className="min-w-[120px]">Last seen</span>
+          <span className="min-w-[116px]">Accounts</span>
+          <span className="ml-auto">Activity</span>
+        </div>
         {shownBoxes.map((b) => {
           const isOpen = open === b.id;
           const attention = b.accounts.filter((x) => x.status === 'locked' || x.session_state === 'needs_sign_in' || x.session_state === 'verification' || x.session_state === 'locked').length;
           const problem = Boolean(b.last_error || b.server_error) || attention > 0 || b.working.some((w) => w.stuck)
             || b.server_status === 'gone' || b.server_status === 'error' || b.server_status === 'stopped';
+          const st = boxStatus(b);
+          const ready = b.accounts.filter((a) => a.session_state === 'signed_in' && a.status === 'active').length;
           return (
           <div key={b.id} className="border-b border-divider last:border-b-0">
             <button
               type="button"
               aria-expanded={isOpen}
               onClick={() => setOpen(isOpen ? '' : b.id)}
-              className="flex w-full flex-wrap items-center gap-x-3.5 gap-y-1 bg-transparent px-5 py-2.5 text-left hover:bg-raised/60"
+              className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 bg-transparent px-5 py-3 text-left hover:bg-raised/60"
             >
-              <Dot color={connTone(b)} />
-              <span className="font-mono text-[14px] text-fg">{b.name}</span>
-              <span className="font-mono text-[13px] text-muted">{connText(b)}</span>
-              {b.provider_instance_id ? (
-                <span className="font-mono text-[13px]" style={{ color: serverTone(b.server_status) }}>
-                  server.{b.server_status ?? 'unknown'}
-                </span>
-              ) : null}
-              {problem ? <span className="font-mono text-[13px] text-bad">needs attention</span> : null}
-              <span className="ml-auto font-mono text-xs text-muted">
-                {[
-                  b.working.length > 0 ? `placing ${b.working.length}` : 'idle',
-                  `${b.accounts.length} / ${perBox} accts`,
-                  `${b.placed_today} today`,
-                  b.last_heartbeat && now ? `hb ${timeAgo(b.last_heartbeat, now)}` : null,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
+              <span className="flex min-w-[150px] items-center gap-2.5">
+                <Dot color={st.tone} />
+                <span className="font-mono text-[14px] text-fg">{b.name}</span>
+              </span>
+              <span className="min-w-[72px] font-mono text-[12px] text-muted">{b.provider ?? '—'}</span>
+              <span className="min-w-[132px] font-mono text-[13px] font-bold" style={{ color: st.tone }}>
+                {st.text}{problem && st.tone !== TONE.bad ? ' · attention' : ''}
+              </span>
+              <span className="min-w-[120px] font-mono text-[12px] text-muted">
+                {b.last_heartbeat && now ? `seen ${timeAgo(b.last_heartbeat, now)}` : 'never seen'}
+              </span>
+              <span className="min-w-[116px] font-mono text-[12px] text-muted">{b.accounts.length} accts · {ready} ready</span>
+              <span className="ml-auto font-mono text-[12px] text-muted">
+                {(b.working.length > 0 ? `placing ${b.working.length}` : 'idle') + ' · ' + b.placed_today + ' today'}
               </span>
             </button>
 
@@ -310,7 +329,7 @@ export function VpsView({ initial, initialError, perBox = 5 }: { initial: OpsBox
             </div>
 
             <div className="border-t border-divider px-5 py-3">
-              <div className="mb-2 font-mono text-xs text-muted">accounts on this box ({b.accounts.length})</div>
+              <div className="mb-2 font-mono text-xs text-muted">accounts on this box ({b.accounts.length} / {perBox} cap)</div>
               {b.accounts.length === 0 ? (
                 <div className="font-mono text-[13px] text-muted">none assigned. assign accounts on the accounts page.</div>
               ) : (
