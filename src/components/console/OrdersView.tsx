@@ -92,11 +92,18 @@ function isAmazonCancelled(o: OpsOrder): boolean {
   return r.startsWith('cancelled by amazon') || r.startsWith('canceled by amazon');
 }
 
+/** Closed for an invalid shipping address. The order is dead on our side: no retry, no re-order. The client was
+ *  told at once and sends a new order with the corrected address. */
+function isInvalidAddress(o: OpsOrder): boolean {
+  return (o.issue_reason ?? '').toLowerCase().startsWith('invalid address');
+}
+
 type Action = 'retry' | 'hold' | 'cancel';
 
 function allowed(o: OpsOrder, action: Action): boolean {
   // Amazon-cancelled orders are the client's to re-send, never ours — no operator order-actions at all.
   if (isAmazonCancelled(o)) return false;
+  if (isInvalidAddress(o)) return false;
   if (action === 'retry') return o.status === 'issue' || o.status === 'held' || o.status === 'cancelled' || o.stuck;
   if (action === 'hold') return o.status === 'pending' || o.status === 'issue';
   return o.status !== 'shipped' && o.status !== 'delivered' && o.status !== 'cancelled';
@@ -404,7 +411,7 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                 <td className={DS_TD}>
                   <span
                     className={`${CHIP} ${statusChipClasses(
-                      isUnfunded(o)
+                      isUnfunded(o) || isInvalidAddress(o)
                         ? 'muted'
                         : isWaiting(o)
                           ? 'pink'
@@ -418,7 +425,7 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                     )}`}
                     title={[isUnfunded(o) ? 'Client needs to fund their account — nothing will order until they do' : isWaiting(o) ? 'Waiting for an account to open up — it will order automatically when one frees, a cooldown ends, or the day resets' : o.needs_attention && !needsHelp(o) ? o.attention_reason ?? 'Needs attention' : o.return_state === 'in_progress' ? 'Return in progress — DiceDrop is watching Amazon' : o.return_state === 'completed' ? 'Return received / refunded' : note].filter(Boolean).join('')}
                   >
-                    {isUnfunded(o) ? (o.issue_reason ?? '').toLowerCase() : isWaiting(o) ? 'waiting for account' : needsHelp(o) ? 'help' : o.return_state === 'in_progress' ? 'return' : o.return_state === 'completed' ? 'returned' : o.needs_attention ? 'needs attention' : o.status}
+                    {isInvalidAddress(o) ? 'invalid address' : isUnfunded(o) ? (o.issue_reason ?? '').toLowerCase() : isWaiting(o) ? 'waiting for account' : needsHelp(o) ? 'help' : o.return_state === 'in_progress' ? 'return' : o.return_state === 'completed' ? 'returned' : o.needs_attention ? 'needs attention' : o.status}
                   </span>
                 </td>
                 <td className={`${DS_TD} whitespace-nowrap text-right font-mono tabular-nums`}>{money(total)}</td>
@@ -576,6 +583,11 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                       </ol>
                     </div>
                   ) : null}
+                  {isInvalidAddress(o) ? (
+                    <div className="mt-4 border border-edge bg-raised px-3 py-2 font-mono text-[12px] text-soft">
+                      Closed: Amazon would not accept the shipping address. The client was told right away (&quot;Invalid address — update the address and resend&quot;). This order is finished and cannot be re-ordered from here; the client sends a new order with the corrected address.
+                    </div>
+                  ) : null}
                   {isAmazonCancelled(o) ? (
                     <div className="mt-4 border border-edge bg-raised px-3 py-2 font-mono text-[12px] text-soft">
                       Amazon cancelled this order. The client&apos;s credit and wallet were refunded automatically. Only the client can re-send it — there is no re-order from our end.
@@ -626,7 +638,7 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                         recheck: {recheck[o.id].step}
                       </span>
                     ) : null}
-                    {o.status === 'issue' && !isUnfunded(o) && !isAmazonCancelled(o) && !o.amazon_order_id ? (
+                    {o.status === 'issue' && !isUnfunded(o) && !isAmazonCancelled(o) && !isInvalidAddress(o) && !o.amazon_order_id ? (
                       <button
                         type="button"
                         disabled={busy === o.id}
@@ -659,7 +671,7 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                         {a === 'cancel' && confirmCancel === o.id ? 'already bought · click again to cancel' : a}
                       </button>
                     ))}
-                    {o.status === 'cancelled' && !isAmazonCancelled(o) ? (
+                    {o.status === 'cancelled' && !isAmazonCancelled(o) && !isInvalidAddress(o) ? (
                       <button
                         type="button"
                         disabled={busy === o.id}
@@ -686,7 +698,7 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                         resend as new order
                       </button>
                     ) : null}
-                    {!isAmazonCancelled(o) && ((o.status === 'issue' && !isUnfunded(o)) || o.status === 'held' || o.status === 'cancelled' || isWaiting(o)) ? (
+                    {!isAmazonCancelled(o) && !isInvalidAddress(o) && ((o.status === 'issue' && !isUnfunded(o)) || o.status === 'held' || o.status === 'cancelled' || isWaiting(o)) ? (
                       <button
                         type="button"
                         disabled={busy === o.id}
