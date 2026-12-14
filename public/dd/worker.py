@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.79.0"
+VERSION = "0.80.0"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -640,6 +640,19 @@ def describe(page, words=160):
     except Exception as failure:
         found = "could not inspect: " + str(failure)[:80]
     return " The page says: " + page_words(page, words) + " | inspection: " + found
+
+
+def redeem_message(page):
+    """What Amazon's alert box says on the redeem page (success, already applied, not valid, try again later)."""
+    try:
+        text = page.evaluate(
+            "() => Array.from(document.querySelectorAll(\".a-alert-content, .a-alert-heading, [role='alert'], "
+            "#gc-redemption-error-message, [id*='redemption' i][id*='error' i], [class*='redeem' i][class*='error' i], "
+            "[class*='success' i]\")).filter(n => n.offsetParent !== null).map(n => (n.innerText || '').trim())"
+            ".filter(Boolean).join(' · ')")
+        return " ".join((text or "").split())[:400]
+    except Exception:
+        return ""
 
 
 def page_words(page, limit=220):
@@ -1907,6 +1920,10 @@ def redeem_gift_card_job(job):
             except Exception:
                 pass
             words = page_words(page, 320).lower()
+            # Amazon's own answer sits in an alert box further down the page; the first few hundred characters of
+            # the page are only the menu. Read the alert itself so "added", "already applied" and "not valid" are seen.
+            said = redeem_message(page)
+            words = words + " " + said.lower()
             after = read_gc_balance(page)
             if ("was added to your" in words or "has been added" in words or "added to your account" in words
                     or (after is not None and before is not None and after > before)):
@@ -1935,7 +1952,7 @@ def redeem_gift_card_job(job):
                 raise
             except Exception:
                 pass
-            return {"ok": False, "error": "Redeem result unclear: " + page_words(page, 200)}
+            return {"ok": False, "error": "Redeem result unclear: " + (("Amazon said: " + said) if said else page_words(page, 1400)[330:])[:600]}
 
         result, error, shot, _ = run_in_account_browser(
             label, lambda text: report(label, note=text), work, reason="redeem",
