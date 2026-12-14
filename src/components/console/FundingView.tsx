@@ -6,7 +6,7 @@ import { AccessHead, Card, ErrorNote, btn, btnAccent, cardStatusClasses, td, th 
 import { usePaged } from './Pager';
 import { useLive } from './useLive';
 
-type Staged = { brand: string; value: number; code: string };
+type Staged = { brand: string; value: number; code: string; order?: string; supplier?: string };
 type Parsed = { rows: Staged[]; dup: number; bad: number };
 
 const DENOMS = [10, 25, 50];
@@ -25,12 +25,29 @@ function parseCsv(text: string): Parsed {
   const seen = new Set<string>();
   let dup = 0;
   let bad = 0;
-  for (const l of lines) {
+  // Where each column sits. Default is Brand, Value, Code, Order #, Supplier; a header row re-maps them by name,
+  // so a supplier's own export (any column order) is read correctly.
+  const col = { brand: 0, value: 1, code: 2, order: 3, supplier: 4 };
+  const cells = (l: string) => l.split(',').map((s) => s.trim().replace(/^"|"$/g, ''));
+  const head = lines.length ? cells(lines[0]) : [];
+  const isHeader = head.some((h) => /^(brand|value|amount|code|claim code|order|order\s*(#|no|number|id)|supplier|vendor)$/i.test(h));
+  if (isHeader) {
+    const find = (re: RegExp, not?: RegExp) => head.findIndex((h) => re.test(h) && !(not && not.test(h)));
+    const set = (k: keyof typeof col, i: number) => { col[k] = i; };
+    set('order', find(/order|invoice|receipt/i));
+    set('supplier', find(/supplier|vendor|issuer|seller|store|source|merchant/i));
+    const b = find(/brand|type|product/i); if (b >= 0) set('brand', b);
+    const v = find(/value|amount|denom|face|price/i); if (v >= 0) set('value', v);
+    const c = find(/code|claim|pin/i, /order/i); if (c >= 0) set('code', c);
+  }
+  for (const l of isHeader ? lines.slice(1) : lines) {
     if (/^brand\s*,/i.test(l)) continue; // header
-    const p = l.split(',').map((s) => s.trim().replace(/^"|"$/g, ''));
-    const brand = p[0] || 'Amazon';
-    const value = parseFloat((p[1] || '').replace(/[^0-9.]/g, ''));
-    const code = p[2];
+    const p = cells(l);
+    const brand = p[col.brand] || 'Amazon';
+    const value = parseFloat((p[col.value] || '').replace(/[^0-9.]/g, ''));
+    const code = p[col.code];
+    const order = col.order >= 0 ? p[col.order] || '' : '';
+    const supplier = col.supplier >= 0 ? p[col.supplier] || '' : '';
     if (!code || !(value > 0)) {
       bad++;
       continue;
@@ -40,7 +57,7 @@ function parseCsv(text: string): Parsed {
       continue;
     }
     seen.add(code.toLowerCase());
-    rows.push({ brand, value, code });
+    rows.push({ brand, value, code, order: order || undefined, supplier: supplier || undefined });
   }
   return { rows, dup, bad };
 }
@@ -59,6 +76,12 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
   const [staged, setStaged] = useState<Parsed | null>(null);
   const [cashPaid, setCashPaid] = useState('');
   const [cashback, setCashback] = useState('');
+  // Where the cards were bought and that supplier's order number: needed to chase a bad card with the issuer.
+  const [supplier, setSupplier] = useState('');
+  const [supOrder, setSupOrder] = useState('');
+  const [sourcing, setSourcing] = useState('');
+  const [srcSupplier, setSrcSupplier] = useState('');
+  const [srcOrder, setSrcOrder] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; tone: 'ok' | 'warn' } | null>(null);
   const [revealed, setRevealed] = useState<Record<string, string>>({});
@@ -103,6 +126,10 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
     }
     setMsg(null);
     setStaged(parsed);
+    // Pre-fill the supplier and its order number when the file carries one value for every card.
+    const only = (k: 'order' | 'supplier') => { const u = Array.from(new Set(parsed.rows.map((r) => r[k] || ''))); return u.length === 1 ? u[0] : ''; };
+    setSupOrder(only('order'));
+    setSupplier(only('supplier'));
   }
 
   async function onFile(e: ChangeEvent<HTMLInputElement>) {
@@ -129,7 +156,7 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
     if (!staged) return;
     setBusy(true);
     try {
-      const { data: res, error: rpcErr } = await supabase.rpc('dd_cards_import', { p_cards: staged.rows });
+      const { data: res, error: rpcErr } = await supabase.rpc('dd_cards_import', { p_cards: staged.rows, p_supplier: supplier.trim() || null, p_order: supOrder.trim() || null });
       if (rpcErr) {
         setMsg({ text: rpcErr.message, tone: 'warn' });
         return;
@@ -146,6 +173,8 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
       setStaged(null);
       setCashPaid('');
       setCashback('');
+      setSupplier('');
+      setSupOrder('');
       setFilt('new');
       setDen('all');
       setMsg({
@@ -185,6 +214,24 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
   async function reveal(id: string) {
     const { data: code } = await supabase.rpc('dd_cards_reveal', { p_id: id });
     if (code) setRevealed((m) => ({ ...m, [id]: String(code) }));
+  }
+
+  // The file did not carry an order number for every card and none has been typed yet: ask before saving.
+  const missingOrder = !!staged && !supOrder.trim() && staged.rows.some((r) => !r.order);
+  async function saveSource(id: string) {
+    setBusy(true);
+    try {
+      const { data: res, error: rpcErr } = await supabase.rpc('dd_ops_card_source', { p_card: id, p_supplier: srcSupplier, p_order: srcOrder });
+      if (rpcErr) setMsg({ text: rpcErr.message, tone: 'warn' });
+      else {
+        const n = (res as { cards?: number } | null)?.cards ?? 1;
+        setMsg({ text: `Supplier order saved on ${n} card${n === 1 ? '' : 's'} from that import.`, tone: 'ok' });
+        setSourcing('');
+      }
+      await refresh();
+    } finally {
+      setBusy(false);
+    }
   }
 
   const stagedValue = staged ? staged.rows.reduce((a, c) => a + c.value, 0) : 0;
@@ -283,6 +330,14 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
             </div>
             <div className="flex flex-wrap items-end gap-4 border-t border-line px-4 py-3 sm:px-5">
               <div>
+                <label htmlFor="batch-order" className="mb-1 block font-mono text-[11px] uppercase tracking-wide text-muted">Supplier order # {missingOrder ? <span className="text-warn">· required</span> : null}</label>
+                <input id="batch-order" value={supOrder} onChange={(e) => setSupOrder(e.target.value)} placeholder={staged.rows.some((r) => r.order) ? 'for cards without one in the file' : 'order number from the supplier'} className={`w-56 border bg-ink px-2.5 py-1.5 font-mono text-[13px] text-fg ${missingOrder ? 'border-warn' : 'border-edge'}`} />
+              </div>
+              <div>
+                <label htmlFor="batch-supplier" className="mb-1 block font-mono text-[11px] uppercase tracking-wide text-muted">Supplier</label>
+                <input id="batch-supplier" value={supplier} onChange={(e) => setSupplier(e.target.value)} placeholder="Card Center" className="w-40 border border-edge bg-ink px-2.5 py-1.5 font-mono text-[13px] text-fg" />
+              </div>
+              <div>
                 <label htmlFor="batch-paid" className="mb-1 block font-mono text-[11px] uppercase tracking-wide text-muted">Cash paid (WSM)</label>
                 <input id="batch-paid" type="number" min="0" step="0.01" value={cashPaid} onChange={(e) => setCashPaid(e.target.value)} placeholder={money2(stagedValue)} className="w-32 border border-edge bg-ink px-2.5 py-1.5 font-mono text-[13px] text-fg" />
               </div>
@@ -299,7 +354,7 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
                   {Number(cashback) > 0 ? ` · ${money2((Number(cashback) || 0) / 100 * Number(cashPaid))} back` : ''}
                 </span>
               ) : null}
-              <button className={btnAccent} onClick={save} disabled={busy}>
+              <button className={btnAccent} onClick={save} disabled={busy || missingOrder} title={missingOrder ? 'Enter the supplier order number first' : undefined}>
                 {busy ? 'Saving…' : '✓ Save to library'}
               </button>
               <button className={btn} onClick={() => { setStaged(null); setCashPaid(''); setCashback(''); }} disabled={busy}>
@@ -357,13 +412,14 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
                   </button>
                 </th>
                 <th className={DS_TH}><span className={DS_TH_INNER}>Batch</span></th>
+                <th className={DS_TH}><span className={DS_TH_INNER}>Supplier · order #</span></th>
                 <th className={DS_TH}><span className={DS_TH_INNER}>Loaded</span></th>
               </tr>
             </thead>
             <tbody>
               {rows.length === 0 ? (
                 <tr>
-                  <td className="border-b border-line px-2.5 py-10 text-center font-mono text-muted" colSpan={7}>
+                  <td className="border-b border-line px-2.5 py-10 text-center font-mono text-muted" colSpan={8}>
                     {data.cards.length ? 'no cards match' : 'no cards yet — import a CSV to get started'}
                   </td>
                 </tr>
@@ -413,6 +469,26 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
                       {money2(c.status === 'new' ? c.face_value : c.status === 'used' ? 0 : c.remaining)}
                     </td>
                     <td className={`${DS_TD} font-mono text-[12px] text-muted`}>{c.batch ?? '—'}</td>
+                    <td className={`${DS_TD} font-mono text-[12px] text-soft`}>
+                      {sourcing === c.id ? (
+                        <span className="inline-flex flex-wrap items-center gap-1.5">
+                          <input value={srcSupplier} onChange={(e) => setSrcSupplier(e.target.value)} placeholder="supplier" className="w-28 border border-edge bg-ink px-2 py-0.5 font-mono text-[11px] text-fg" />
+                          <input autoFocus value={srcOrder} onChange={(e) => setSrcOrder(e.target.value)} placeholder="order #" className="w-36 border border-edge bg-ink px-2 py-0.5 font-mono text-[11px] text-fg" />
+                          <button className="border border-accent bg-accent px-2 py-0.5 font-mono text-[10px] text-onaccent disabled:opacity-40" disabled={busy || !srcOrder.trim()} title="Saves on this card and fills the rest of the same import where nothing is recorded" onClick={() => saveSource(c.id)}>save</button>
+                          <button className="border border-edge bg-raised px-2 py-0.5 font-mono text-[10px] text-muted" onClick={() => setSourcing('')}>cancel</button>
+                        </span>
+                      ) : (
+                        <>
+                          {c.supplier_order ? `${c.supplier ? c.supplier + ' · ' : ''}${c.supplier_order}` : <span className="text-muted">—</span>}
+                          <button
+                            className="ml-2 border border-edge bg-raised px-1.5 text-[10px] text-muted hover:text-fg"
+                            onClick={() => { setSourcing(c.id); setSrcSupplier(c.supplier ?? ''); setSrcOrder(c.supplier_order ?? ''); }}
+                          >
+                            {c.supplier_order ? 'edit' : 'add'}
+                          </button>
+                        </>
+                      )}
+                    </td>
                     <td className={`${DS_TD} font-mono text-[12px] text-muted`}>{c.loaded}</td>
                   </tr>
                 ))

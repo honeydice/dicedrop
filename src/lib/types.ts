@@ -406,6 +406,8 @@ export interface OpsCard {
   batch: string | null;
   note?: string | null;
   rejections?: number;
+  supplier?: string | null;
+  supplier_order?: string | null;
   loaded: string;
 }
 
