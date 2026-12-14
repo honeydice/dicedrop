@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.80.0"
+VERSION = "0.81.0"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -1972,6 +1972,9 @@ def redeem_gift_card_job(job):
         log("redeem job error for " + label + ": " + str(failure)[:200])
     finally:
         current_job["text"] = ""
+        # This job took a slot when it started and never gave it back: every gift-card load used up one of the
+        # box's job slots for good, until the box stopped taking work and could no longer update itself.
+        job_lock.release()
 
 
 # Read-only balance check: sign in, open the wallet/redeem page, read the live gift-card balance, and report it.
