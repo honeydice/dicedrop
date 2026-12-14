@@ -618,6 +618,17 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                         recheck: {recheck[o.id].step}
                       </span>
                     ) : null}
+                    {o.status === 'issue' && !isUnfunded(o) && !isAmazonCancelled(o) && !o.amazon_order_id ? (
+                      <button
+                        type="button"
+                        disabled={busy === o.id}
+                        title="You fixed what was in the way (ticked the I am human box, answered Amazon, fixed the account). This sends the order straight back to the same account to carry on."
+                        onClick={() => void act(o, 'retry')}
+                        className="border border-accent bg-accent px-3 py-1.5 font-mono text-[12px] text-onaccent hover:opacity-90 disabled:opacity-40"
+                      >
+                        fixed · continue
+                      </button>
+                    ) : null}
                     {(['retry', 'hold', 'cancel'] as Action[]).map((a) => (
                       <button
                         key={a}

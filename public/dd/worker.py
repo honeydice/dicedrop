@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.76.0"
+VERSION = "0.77.0"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -36,6 +36,10 @@ LIB = "/app/pylib"
 HEARTBEAT_SECONDS = 15
 UPDATE_CHECK_SECONDS = 60
 AGENT = "DiceDropWorker/" + VERSION
+
+# Set when a newer worker is waiting: no new jobs start, running ones finish, then the worker restarts.
+DRAINING = [0.0]
+
 
 class Slots:
     """How many jobs this box runs at the same time (each one is one account in its own browser)."""
@@ -52,6 +56,8 @@ class Slots:
     def acquire(self, blocking=False, reserve=0):
         # reserve leaves that many slots free for higher-priority work (orders). Warm-up passes a reserve so it
         # never fills the last slot; orders pass reserve=0 and may use the whole box.
+        if DRAINING[0]:
+            return False
         with self.guard:
             ceiling = max(1, self.size - max(0, reserve))
             if self.active < ceiling:
@@ -2135,6 +2141,7 @@ def pass_sign_in_wall(page, label, secrets):
 def clear_cart(page, label, secrets):
     page.goto(CART_PAGE, wait_until="domcontentloaded", timeout=90000)
     settle(page)
+    clear_human_checkbox(page, CART_PAGE)
     pass_sign_in_wall(page, label, secrets)
     for _ in range(20):
         if not safe_click(page, ["input[data-action='delete']", "span[data-action='delete'] input", "input[value='Delete']", "input[name^='submit.delete']"]):
@@ -2281,9 +2288,35 @@ def cart_count(page):
         return 0
 
 
+def clear_human_checkbox(page, back_to=""):
+    """Amazon's "Check the box to continue · I am human" page can sit in front of any page. Tick it, press
+    Continue, and go back to the page we wanted. If the tick does not clear it, say so plainly (never as
+    "out of stock")."""
+    if not human_check(page):
+        return False
+    for _ in range(2):
+        if pass_human_checkbox(page):
+            log("ticked Amazon's \"I am human\" box and carried on")
+            try:
+                p = current_job.get("progress")
+                if p:
+                    p(note="ticked Amazon's \"I am human\" box")
+            except Exception:
+                pass
+            if back_to:
+                page.goto(back_to, wait_until="domcontentloaded", timeout=90000)
+                settle(page)
+            if not human_check(page):
+                return True
+        else:
+            pause()
+    raise Stop("Amazon shows its \"I am human\" box and ticking it did not clear it. Open the account's live browser, tick it, then press fixed · continue on the order.")
+
+
 def add_to_cart(page, order):
     page.goto("https://www.amazon.com/dp/" + order["asin"] + "?th=1&psc=1", wait_until="domcontentloaded", timeout=90000)
     settle(page)
+    clear_human_checkbox(page, "https://www.amazon.com/dp/" + order["asin"] + "?th=1&psc=1")
     if visible(page, CAPTCHA):
         raise Stop("Amazon is showing a picture puzzle on the product page.")
     look_around(page)  # read the product page before adding it
@@ -2336,6 +2369,7 @@ def add_to_cart(page, order):
             pass
         page.goto("https://www.amazon.com/dp/" + order["asin"] + "?th=1&psc=1", wait_until="domcontentloaded", timeout=90000)
         settle(page)
+        clear_human_checkbox(page, "https://www.amazon.com/dp/" + order["asin"] + "?th=1&psc=1")
         if visible(page, CAPTCHA):
             raise Stop("Amazon is showing a picture puzzle on the product page.")
         if order.get("non_prime") or not visible(page, "#add-to-cart-button"):
@@ -6546,6 +6580,7 @@ def main():
     ship_log("started")
     threading.Thread(target=watchdog, daemon=True).start()
     last_update_check = time.time()
+    last_busy_check = [time.time()]
     while True:
         try:
             with state_guard:
@@ -6684,6 +6719,16 @@ def main():
             log("DiceDrop answered " + str(error.code) + ". " + error.read().decode()[:200])
         except Exception as error:
             log("could not reach DiceDrop: " + str(error))
+        # A busy box used to never update. Now it stops taking new jobs once a newer worker is out, lets the
+        # running ones finish, and restarts (at the latest 12 minutes on, past the longest a job may run).
+        if job_lock.locked() and not DRAINING[0] and time.time() - last_busy_check[0] > 120:
+            last_busy_check[0] = time.time()
+            if newer_version_available():
+                DRAINING[0] = time.time()
+                log("a newer worker is available. finishing the running jobs, then restarting.")
+        if DRAINING[0] and (not job_lock.locked() or time.time() - DRAINING[0] > 720):
+            log("restarting to pick up the newer worker.")
+            return 0
         if time.time() - last_update_check > UPDATE_CHECK_SECONDS and not job_lock.locked():
             last_update_check = time.time()
             if newer_version_available():
