@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.84.3"
+VERSION = "0.84.4"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -4672,7 +4672,20 @@ def check_order(page, order):
     if result.get("state") in ("ordered", "shipped", "delivered") and not result.get("screenshot") \
             and not result.get("unseen") and not result.get("missing"):
         try:
-            result["screenshot"] = order_shot(page, number) or ""
+            # 0.84.4: a just-placed order shows its status ("Order received") only on Track Package, not on Order
+            # Details. Click Track package first, the way a person would, and picture that page.
+            try:
+                if order_page_ok(page, number) and click_text(page, ["Track package", "Track Package"]):
+                    settle(page)
+                    result["screenshot"] = picture(page, card_only=True) or ""
+                    if result["screenshot"]:
+                        log("order " + number + ": no picture on the first look, took one from Track Package")
+            except Stop:
+                raise
+            except Exception:
+                pass
+            if not result.get("screenshot"):
+                result["screenshot"] = order_shot(page, number) or ""
             if result["screenshot"]:
                 log("order " + number + ": no picture on the first look, took one from the order's own page")
         except Stop:
