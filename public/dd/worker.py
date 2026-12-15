@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.85.0"
+VERSION = "0.86.0"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -4958,6 +4958,64 @@ def add_order_costs(page, result, number, order):
         pass
 
 
+ORDER_CARDS_JS = r"""
+(asin) => {
+  const out = [];
+  const seen = new Set();
+  const cards = document.querySelectorAll(".order-card, .js-order-card, [class*='order-card'], .a-box-group, li.order-card__list");
+  cards.forEach((c) => {
+    const t = (c.innerText || "");
+    const m = t.match(/\b\d{3}-\d{7}-\d{7}\b/);
+    if (!m || seen.has(m[0])) return;
+    const has = Array.from(c.querySelectorAll("a[href]")).some((a) => (a.getAttribute("href") || "").indexOf(asin) >= 0);
+    if (!has) return;
+    seen.add(m[0]);
+    out.push({ id: m[0], text: t.replace(/\s+/g, " ").slice(0, 400) });
+  });
+  return out;
+}
+"""
+
+
+def find_order_number(page, order):
+    """An order that was placed while Amazon's confirmation page never showed its number: look it up in Your Orders
+    by the item it bought and the day it was placed, and have DiceDrop link the number. DiceDrop refuses a number
+    another order already carries, so a second order for the same item is never mixed up. Returns the number or ''."""
+    import datetime
+    asin = str(order.get("asin") or "").strip()
+    if not asin:
+        return ""
+    days = []
+    try:
+        placed = datetime.datetime.fromisoformat(str(order.get("placed_at") or "").replace("Z", "+00:00"))
+        for shift in (-1, 0, 1):
+            d = placed + datetime.timedelta(days=shift)
+            days.append(d.strftime("%B ") + str(d.day) + ", " + str(d.year))
+    except Exception:
+        days = []
+    try:
+        page.goto(ACCOUNT_PAGE, wait_until="domcontentloaded", timeout=90000)
+        settle(page)
+        cards = page.evaluate(ORDER_CARDS_JS, asin) or []
+    except Exception as failure:
+        log("looking for the order number: " + str(failure)[:160])
+        return ""
+    log("order " + str(order.get("order_number")) + " has no Amazon number yet: " + str(len(cards)) + " order(s) for its item in Your Orders")
+    for card in cards[:5]:
+        text = str(card.get("text") or "")
+        if days and not any(day in text for day in days):
+            continue  # same item, but placed on another day
+        try:
+            reply = call("/api/worker/v1/orders/" + str(order.get("id")) + "/check", {"link_amazon_order_id": card.get("id")}, timeout=20)
+        except Exception as failure:
+            log("could not link the order number: " + str(failure)[:160])
+            return ""
+        if isinstance(reply, dict) and reply.get("linked"):
+            log("order " + str(order.get("order_number")) + ": found its Amazon number " + str(card.get("id")))
+            return str(card.get("id"))
+    return ""
+
+
 def tracking_job(job):
     label = job.get("account_label") or ""
     orders = job.get("orders") or []
@@ -4997,6 +5055,14 @@ def tracking_job(job):
                 try:
                     order["_label"] = label
                     look_around(page, 1, 3)  # move the mouse and scroll Your Orders like a person before opening the order
+                    if not order.get("amazon_order_id"):
+                        # Placed, but Amazon never showed its number: find it in Your Orders first.
+                        found_number = find_order_number(page, order)
+                        if not found_number:
+                            step("its order number is not in Your Orders yet · will look again", only=order)
+                            continue
+                        order["amazon_order_id"] = found_number
+                        step("found its order number in Your Orders · " + found_number, only=order)
                     seen = check_order(page, order)
                     # The picture always goes along; DiceDrop keeps it the first time each milestone is seen.
                     reply = call("/api/worker/v1/orders/" + order["id"] + "/check", seen)
