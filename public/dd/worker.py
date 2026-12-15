@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.84.1"
+VERSION = "0.84.2"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -4662,7 +4662,31 @@ def check_order(page, order):
             raise
         except Exception:
             pass
+        if not result.get("screenshot"):
+            result["shot_error"] = why_no_shot(page, number)
+            log("order " + number + ": no screenshot · " + result["shot_error"])
     return result
+
+
+def why_no_shot(page, number):
+    """0.84.2: one plain sentence on why no picture could be taken, for the operator's "retry screenshot"."""
+    try:
+        if not order_page_ok(page, number):
+            url = (page.url or "")
+            if "/ap/signin" in url:
+                return "Amazon asked to sign in again before the order page would open"
+            return "could not open the order's own page on Amazon"
+        heading = page.locator("text=/^(Arriving|Now expected|Expected|Delivered|Not yet shipped|Out for delivery|Shipped|On the way)/")
+        if heading.count() == 0:
+            words = " ".join(page_words(page, 1500).split())
+            found = re.search(r"(Order received|Order placed|Preparing for shipment|Not yet shipped|Payment (?:pending|declined)[^.]{0,40})", words, re.I)
+            seen = (" (Amazon shows: " + found.group(1) + ")") if found else ""
+            return "no tracking card on the order page yet" + seen + " · only that card is ever pictured, so nothing safe to crop"
+        return "the tracking card is on the page but the picture of it came back empty"
+    except Stop:
+        raise
+    except Exception as failure:
+        return "could not look at the page: " + str(failure)[:80]
 
 
 def check_order_look(page, order):
@@ -4876,7 +4900,7 @@ def tracking_job(job):
                     elif st == "verify":
                         outcome = "saw Amazon ask to verify the payment"
                     else:
-                        outcome = "read the order: " + str(st) + (" · screenshot saved" if seen.get("screenshot") else "")
+                        outcome = "read the order: " + str(st) + (" · screenshot saved" if seen.get("screenshot") else (" · no screenshot: " + seen["shot_error"] if seen.get("shot_error") else ""))
                     step(outcome, only=order)
                 except Stop:
                     raise

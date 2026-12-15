@@ -218,6 +218,30 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
     }
   };
 
+  // 0.57.2: "retry screenshot" — ask the account to look again and follow it every 3 seconds, ending with the reason when it fails.
+  const [shotRetry, setShotRetry] = useState<Record<string, { step: string; done: boolean; ok: boolean }>>({});
+  const retryShot = async (o: OpsOrder) => {
+    setShotRetry((r) => ({ ...r, [o.id]: { step: 'asking ' + (o.account_label ?? 'the account') + ' to look again', done: false, ok: false } }));
+    const { data: started, error: startError } = await supabase.rpc('dd_ops_screenshot_retry', { p_order: o.id });
+    if (startError) {
+      setShotRetry((r) => ({ ...r, [o.id]: { step: startError.message, done: true, ok: false } }));
+      return;
+    }
+    const st0 = started as { busy?: boolean } | null;
+    if (st0?.busy) setShotRetry((r) => ({ ...r, [o.id]: { step: 'asked · the account is busy with another job, it looks right after', done: false, ok: false } }));
+    for (let i = 0; i < 220; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+      const { data: st } = await supabase.rpc('dd_ops_screenshot_retry_status', { p_order: o.id });
+      const s = st as { step: string; done: boolean; ok: boolean } | null;
+      if (!s) continue;
+      setShotRetry((r) => ({ ...r, [o.id]: { step: s.step || 'working', done: Boolean(s.done), ok: Boolean(s.ok) } }));
+      if (s.done) {
+        await refresh();
+        return;
+      }
+    }
+  };
+
   const [confirmCancel, setConfirmCancel] = useState('');
   const act = async (order: OpsOrder, action: Action) => {
     setBusy(order.id);
@@ -452,7 +476,7 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                   {/* 0.57.0: bought, but no screenshot after 15 minutes of retries. The order itself is fine; an operator checks it. */}
                   {o.no_screenshot_at ? (
                     <span
-                      className={`${CHIP} ${statusChipClasses('warn')} ml-1`}
+                      className={`${CHIP} ${statusChipClasses('bad')} ml-1`}
                       title="Placed on Amazon, but no screenshot after 15 minutes of retrying. The order status is unchanged; open it on Amazon to check."
                     >
                       no screenshot
@@ -663,6 +687,25 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                       >
                         recheck
                       </button>
+                    ) : null}
+                    {o.amazon_order_id && ['ordered', 'shipped', 'delivered'].includes(o.status) ? (
+                      <button
+                        type="button"
+                        disabled={Boolean(shotRetry[o.id] && !shotRetry[o.id].done)}
+                        className={DS_ACT}
+                        title="Open this order on Amazon now and try to take its screenshot. Tells you why if it cannot."
+                        onClick={() => void retryShot(o)}
+                      >
+                        retry screenshot
+                      </button>
+                    ) : null}
+                    {shotRetry[o.id] ? (
+                      <span
+                        className="basis-full font-mono text-[12px]"
+                        style={{ color: !shotRetry[o.id].done ? '#f59e0b' : shotRetry[o.id].ok ? 'var(--st-ordered-fg, #4ade80)' : '#ef4444' }}
+                      >
+                        screenshot: {shotRetry[o.id].step}
+                      </span>
                     ) : null}
                     {recheck[o.id] ? (
                       <span className="basis-full font-mono text-[12px]" style={{ color: recheck[o.id].done ? 'var(--st-ordered-fg, #4ade80)' : '#f59e0b' }}>
