@@ -220,7 +220,8 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
     return () => clearInterval(t);
   }, [data]);
   // The lanes: live (order-eligible, the default), warm-up (browse-only), and archived (Trash — inert).
-  const [view, setView] = useState<'live' | 'warmup' | 'archived'>('live');
+  // 'banned' is the Banned / suspended folder: accounts Amazon locked. Kept with their history, hidden from the main list, not Trash.
+  const [view, setView] = useState<'live' | 'warmup' | 'archived' | 'banned'>('live');
   const [filter, setFilter] = useState<Filter>('all');
   // Per-account detail panels stay collapsed by default; several can be open at once.
   const [open, setOpen] = useState<Set<string>>(() => new Set());
@@ -361,6 +362,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
   const liveCount = data.accounts.filter((a) => (a.stage ?? 'live') === 'live').length;
   const warmupCount = data.accounts.filter((a) => (a.stage ?? 'live') === 'warmup').length;
   const archivedCount = data.accounts.filter((a) => (a.stage ?? 'live') === 'archived').length;
+  const bannedCount = data.accounts.filter((a) => (a.stage ?? 'live') === 'banned').length;
   const rows = data.accounts
     .filter((a) => {
       if ((a.stage ?? 'live') !== view) return false;
@@ -381,7 +383,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
     let active = 0, paused = 0, cooldown = 0, ordersOff = 0, warmup = 0, flagged = 0, slots = 0, funds = 0;
     for (const a of data.accounts) {
       const stage = a.stage ?? 'live';
-      if (stage === 'archived') continue;
+      if (stage === 'archived' || stage === 'banned') continue;
       if (stage === 'warmup') { warmup++; continue; }
       const attention = !!a.hold_reason || !!a.robot_check_at || a.status === 'locked' || a.session_state === 'locked'
         || (a.browser_state === 'open' && (a.browser_note ?? '').startsWith('NEEDS YOU'))
@@ -509,7 +511,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
 
 
       <div role="tablist" aria-label="Account lane" className="mb-5 flex gap-2">
-        {([['live', 'Active accounts', liveCount], ['warmup', 'Warm up', warmupCount], ['archived', 'Trash', archivedCount]] as [typeof view, string, number][]).map(([v, label, n]) => (
+        {([['live', 'Active accounts', liveCount], ['warmup', 'Warm up', warmupCount], ['banned', 'Banned / suspended', bannedCount], ['archived', 'Trash', archivedCount]] as [typeof view, string, number][]).map(([v, label, n]) => (
           <button
             key={v}
             type="button"
@@ -557,6 +559,11 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
             </div>
           ) : null}
         </div>
+      ) : null}
+      {view === 'banned' ? (
+        <p className="mb-4 text-[13px] text-muted">
+          Accounts Amazon banned or suspended. They do nothing — no orders, no warm-up, no checks — and are kept here with their history. An account lands here by itself when a box sees Amazon&apos;s &quot;Account on hold&quot; page.
+        </p>
       ) : null}
       {view === 'archived' ? (
         <p className="mb-4 text-[13px] text-muted">
@@ -890,7 +897,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                   </div>
                   {/* One row of controls: the ordering switch, one Actions menu, and the live browser link when it is open. */}
                   <div className="mb-4 flex flex-wrap items-center gap-2.5">
-                    {(a.stage ?? 'live') === 'archived' ? (
+                    {((a.stage ?? 'live') === 'archived' || a.stage === 'banned') ? (
                       <>
                         <button
                           type="button"
@@ -991,11 +998,12 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
 
                             <div className="my-1 border-t border-divider" />
                             <div className={MH}>Account</div>
-                            {(a.stage ?? 'live') === 'archived' ? (
+                            {((a.stage ?? 'live') === 'archived' || a.stage === 'banned') ? (
                               <button type="button" role="menuitem" className={`${MI} text-bad`} onClick={() => { setMenuId(''); if (window.confirm(`Remove ${a.label} from DiceDrop? Its saved passwords, logs and screenshots are deleted. Its orders stay in the Orders list.`)) void run(() => removeAccount(a.id)); }}>Remove account</button>
                             ) : (
                               <>
                                 <button type="button" role="menuitem" className={MI} onClick={() => { setMenuId(''); if (window.confirm(`Move ${a.label} to Trash? It stops all activity but is kept so you can restore it.`)) void run(() => setAccountStage(a.id, 'archived')); }}>Move to Trash</button>
+                                <button type="button" role="menuitem" className={MI} onClick={() => { setMenuId(''); if (window.confirm(`Move ${a.label} to Banned / suspended? It stops all activity and is kept with its history.`)) void run(() => setAccountStage(a.id, 'banned')); }}>Move to Banned / suspended</button>
                                 {(a.hold_reason || a.robot_check_at) ? <button type="button" role="menuitem" className={MI} onClick={() => { setMenuId(''); void run(() => clearHold(a.id)); }}>Account verified · clear flag</button> : null}
                                 <button type="button" role="menuitem" className={MI} onClick={() => { setMenuId(''); void patch(a.id, { status: paused ? 'active' : 'paused' }); }}>{paused ? 'Resume' : 'Pause'}</button>
                               </>
@@ -1016,7 +1024,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                         {a.browser_note}
                       </span>
                     ) : null}
-                    {(a.stage ?? 'live') !== 'archived' ? (
+                    {((a.stage ?? 'live') !== 'archived' && a.stage !== 'banned') ? (
                       <button
                         type="button"
                         className={btn}
@@ -1027,7 +1035,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                         + Add Gift Card
                       </button>
                     ) : null}
-                    {(a.stage ?? 'live') !== 'archived' ? (
+                    {((a.stage ?? 'live') !== 'archived' && a.stage !== 'banned') ? (
                       <button
                         type="button"
                         className={a.prime_started_at ? btn : btnAccent}
@@ -1040,7 +1048,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                         {a.prime_started_at ? 'Prime off' : 'Prime Activated'}
                       </button>
                     ) : null}
-                    {a.prime_started_at && (a.stage ?? 'live') !== 'archived' ? (
+                    {a.prime_started_at && ((a.stage ?? 'live') !== 'archived' && a.stage !== 'banned') ? (
                       <button
                         type="button"
                         className={btn}

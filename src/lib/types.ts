@@ -236,7 +236,7 @@ export interface OpsAccount {
   warm_google?: 'clean' | 'captcha' | null;
   /** Consecutive clean-Google sessions — higher = more convincingly warm / closer to graduation-ready. */
   warm_google_streak?: number;
-  stage?: 'live' | 'warmup' | 'archived';
+  stage?: 'live' | 'warmup' | 'archived' | 'banned';
   ip_last?: { ip?: string; carrier?: string; is_mobile?: boolean; pass?: boolean; tried?: number; region?: string; city?: string } | null;
   ip_target_location?: string | null;
   ip_home_carrier?: string | null;
