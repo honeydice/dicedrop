@@ -32,7 +32,7 @@ const LOOK: Record<OrderStatus, { fg: string; bg: string }> = {
   cancelled: { fg: 'var(--st-cancelled-fg)', bg: 'var(--st-cancelled-bg)' },
 };
 
-type TabId = 'all' | 'pending' | 'waiting' | 'ordering' | 'ordered' | 'shipped' | 'delivered' | 'issue';
+type TabId = 'all' | 'pending' | 'waiting' | 'ordering' | 'ordered' | 'shipped' | 'delivered' | 'issue' | 'flagged';
 
 /** Solid status colors for the row label: pink pending, yellow ordering, blue ordered, green delivered. */
 const PILL: Record<string, { bg: string; fg: string }> = {
@@ -56,6 +56,8 @@ const TABS: { id: TabId; label: string; dot: string }[] = [
   { id: 'shipped', label: 'Shipped', dot: PILL.shipped.bg },
   { id: 'delivered', label: 'Delivered', dot: PILL.delivered.bg },
   { id: 'issue', label: 'Issues', dot: PILL.issue.bg },
+  // 0.57.1: everything the operator's attention badge counts (needs attention or no screenshot), whatever its status.
+  { id: 'flagged', label: 'Flagged', dot: '#f97316' },
 ];
 
 // Datasheet grid — Access-style blocky table: raised sticky headers, hard gridlines.
@@ -74,6 +76,16 @@ function needsHelp(o: OpsOrder): boolean {
 /** A client-billing rejection (not an operational issue): show it grey, keep it out of the red Issues view. */
 function isUnfunded(o: OpsOrder): boolean {
   return o.status === 'issue' && (o.issue_reason === 'Insufficient funds' || o.issue_reason === 'Insufficient credits');
+}
+/** 0.57.1: the rows the attention badge counts — needs attention, or bought with no screenshot. */
+function isFlagged(o: OpsOrder): boolean {
+  return Boolean(o.needs_attention || o.no_screenshot_at);
+}
+/** Whether a row belongs under a tab. */
+function inTab(o: OpsOrder, tab: TabId): boolean {
+  if (tab === 'all') return true;
+  if (tab === 'flagged') return isFlagged(o);
+  return effStatus(o) === tab;
 }
 /** The status a row is filtered/counted under — billing rejections and account-waits sit apart. */
 function effStatus(o: OpsOrder): string {
@@ -186,7 +198,7 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
   // Hidden orders leave the queue unless "Hidden" is on. They are never deleted, just tucked away.
   const hiddenCount = useMemo(() => matched.filter((o) => o.hidden_at).length, [matched]);
   const searched = useMemo(() => matched.filter((o) => (showHidden ? !!o.hidden_at : !o.hidden_at)), [matched, showHidden]);
-  const rows = useMemo(() => searched.filter((o) => tab === 'all' || effStatus(o) === tab), [searched, tab]);
+  const rows = useMemo(() => searched.filter((o) => inTab(o, tab)), [searched, tab]);
   const { shown, pager } = usePaged(rows, tab, 50);
 
   // Recheck: where the VPS is, read every 3 seconds until it is done (10 minutes at most).
@@ -319,7 +331,7 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
       <div role="tablist" aria-label="Order status" className="-mx-3 mb-4 flex gap-1 overflow-x-auto border-b border-line px-3 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden">
         {TABS.map((t) => {
           const selected = tab === t.id;
-          const count = searched.filter((o) => t.id === 'all' || effStatus(o) === t.id).length;
+          const count = searched.filter((o) => inTab(o, t.id)).length;
           return (
             <button
               key={t.id}
