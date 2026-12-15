@@ -437,6 +437,15 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                   >
                     {closedLabel(o) ? closedLabel(o) : isUnfunded(o) ? (o.issue_reason ?? '').toLowerCase() : isWaiting(o) ? 'waiting for account' : needsHelp(o) ? 'help' : o.return_state === 'in_progress' ? 'return' : o.return_state === 'completed' ? 'returned' : o.needs_attention ? 'needs attention' : o.status}
                   </span>
+                  {/* 0.57.0: bought, but no screenshot after 15 minutes of retries. The order itself is fine; an operator checks it. */}
+                  {o.no_screenshot_at ? (
+                    <span
+                      className={`${CHIP} ${statusChipClasses('warn')} ml-1`}
+                      title="Placed on Amazon, but no screenshot after 15 minutes of retrying. The order status is unchanged; open it on Amazon to check."
+                    >
+                      no screenshot
+                    </span>
+                  ) : null}
                 </td>
                 <td className={`${DS_TD} whitespace-nowrap text-right font-mono tabular-nums`}>{money(total)}</td>
                 <td className={`${DS_TD} max-w-[280px]`} title={o.title ?? o.asin ?? ''}>

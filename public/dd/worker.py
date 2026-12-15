@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.84.0"
+VERSION = "0.84.1"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -4649,6 +4649,19 @@ def check_order(page, order):
             # An order counts as gone only when its own page no longer shows it either (see order_gone).
             log("order " + number + " is not in the Your Orders list, but its own page shows it: it stands")
     current_job["unlisted"] = ""
+    # 0.84.1: a check that read the order but came back without a picture tries once more for one, on this
+    # order's own page only (order_shot never captures a full Your Orders page). DiceDrop also retries the
+    # whole check every minute for 15 minutes, then flags the order "no screenshot" for the operator.
+    if result.get("state") in ("ordered", "shipped", "delivered") and not result.get("screenshot") \
+            and not result.get("unseen") and not result.get("missing"):
+        try:
+            result["screenshot"] = order_shot(page, number) or ""
+            if result["screenshot"]:
+                log("order " + number + ": no picture on the first look, took one from the order's own page")
+        except Stop:
+            raise
+        except Exception:
+            pass
     return result
 
 

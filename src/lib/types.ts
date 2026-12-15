@@ -32,6 +32,7 @@ export interface OpsOrder {
   snapshot_at: string | null;
   needs_attention: boolean;
   attention_reason: string | null;
+  no_screenshot_at?: string | null; // 0.57.0: bought, but no screenshot after 15 minutes of retries (operator check only)
   status: OrderStatus;
   cancel_requested: boolean;
   source: string;
