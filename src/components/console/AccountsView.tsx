@@ -9,6 +9,15 @@ import { usePaged } from './Pager';
 import { useLive, useNow } from './useLive';
 import { AccountModal } from './AccountModal';
 
+type LossStats = {
+  accounts_used: number; accounts_lost: number; account_loss_pct: number | null;
+  orders_placed: number; orders_per_lost_account: number | null; loss_chance_per_order_pct: number | null;
+  avg_orders_before_loss: number | null; median_orders_before_loss: number | null; avg_days_before_loss: number | null;
+  amazon_cancels: number; cancel_pct: number | null;
+  net_spend: number; written_off: number; loss_pct_of_spend: number | null; loss_per_order: number | null;
+  lost: { label: string; orders: number; cancels: number; first_order: string | null; lost_at: string | null; days: number | null; written_off: number; reason: string }[];
+};
+
 type Cat = 'active' | 'ordering_off' | 'warmup' | 'paused' | 'issue' | 'flagged';
 type Filter = 'all' | Cat;
 
@@ -221,6 +230,8 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
   const [liveOpen, setLiveOpen] = useState(false);
   // The account-performance panel (Active accounts page) sits below the folders and starts minimized.
   const [statsOpen, setStatsOpen] = useState(false);
+  // Loss tracking for that panel: how often an account is lost, how many orders it gets first, and the money lost.
+  const { data: loss } = useLive<LossStats | null>('dd_ops_loss_stats', undefined, null, '', 120000);
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
   const [editId, setEditId] = useState('');
@@ -1336,6 +1347,58 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
               <span aria-hidden="true" className="w-3 font-mono text-[13px] text-muted">{statsOpen ? '▾' : '▸'}</span>
               <span className="font-mono text-xs text-muted">account performance · {live.length} active</span>
             </button>
+            {statsOpen && loss ? (
+              <div className="border-t border-line px-2 pb-4 pt-3 sm:px-4">
+                <p className="m-0 mb-2 font-mono text-[11px] uppercase tracking-wide text-muted">loss tracking · every account that has ever ordered</p>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {([
+                    ['Accounts lost', `${loss.accounts_lost} of ${loss.accounts_used}`, loss.account_loss_pct != null ? `${loss.account_loss_pct}% of accounts used` : ''],
+                    ['Orders per lost account', loss.orders_per_lost_account != null ? String(loss.orders_per_lost_account) : '—', `${loss.orders_placed} orders placed in all`],
+                    ['Chance an order costs an account', loss.loss_chance_per_order_pct != null ? `${loss.loss_chance_per_order_pct}%` : '—', 'accounts lost ÷ orders placed'],
+                    ['Orders before a loss', loss.avg_orders_before_loss != null ? String(loss.avg_orders_before_loss) : '—', loss.avg_days_before_loss != null ? `about ${loss.avg_days_before_loss} days after its first order` : ''],
+                    ['Amazon cancels', `${loss.amazon_cancels}`, loss.cancel_pct != null ? `${loss.cancel_pct}% of orders placed` : ''],
+                    ['Money written off', money(loss.written_off), loss.loss_pct_of_spend != null ? `${loss.loss_pct_of_spend}% of ${money(loss.net_spend)} spent` : ''],
+                    ['Loss per order', loss.loss_per_order != null ? money(loss.loss_per_order) : '—', 'written off ÷ orders placed'],
+                  ] as [string, string, string][]).map(([label, value, sub]) => (
+                    <div key={label} className="border border-line bg-raised px-3 py-2">
+                      <div className="font-mono text-[10px] uppercase tracking-wide text-muted">{label}</div>
+                      <div className="mt-0.5 font-mono text-[18px] font-bold text-fg">{value}</div>
+                      <div className="font-mono text-[10px] text-muted">{sub}</div>
+                    </div>
+                  ))}
+                </div>
+                {loss.lost.length ? (
+                  <div className="mt-3 overflow-x-auto">
+                    <table className="w-full min-w-[640px] border-collapse">
+                      <thead>
+                        <tr>
+                          <th className={DS_TH}><span className={DS_TH_INNER}>Lost account</span></th>
+                          <th className={DS_TH}><span className={DS_TH_INNER}>Lost on</span></th>
+                          <th className={DS_TH}><span className={`${DS_TH_INNER} text-right`}>Orders first</span></th>
+                          <th className={DS_TH}><span className={`${DS_TH_INNER} text-right`}>Days ordering</span></th>
+                          <th className={DS_TH}><span className={`${DS_TH_INNER} text-right`}>Amazon cancels</span></th>
+                          <th className={DS_TH}><span className={`${DS_TH_INNER} text-right`}>Written off</span></th>
+                          <th className={DS_TH}><span className={DS_TH_INNER}>What Amazon said</span></th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {loss.lost.map((l) => (
+                          <tr key={l.label}>
+                            <td className="border-b border-r border-line px-2.5 py-2 font-mono text-[12px] font-bold text-fg">{l.label}</td>
+                            <td className="border-b border-r border-line px-2.5 py-2 font-mono text-[12px] text-soft">{l.lost_at ? new Date(l.lost_at).toLocaleDateString() : '—'}</td>
+                            <td className="border-b border-r border-line px-2.5 py-2 text-right font-mono text-[12px] text-soft">{l.orders}</td>
+                            <td className="border-b border-r border-line px-2.5 py-2 text-right font-mono text-[12px] text-soft">{l.days ?? '—'}</td>
+                            <td className="border-b border-r border-line px-2.5 py-2 text-right font-mono text-[12px] text-soft">{l.cancels}</td>
+                            <td className="border-b border-r border-line px-2.5 py-2 text-right font-mono text-[12px] text-soft">{money(l.written_off)}</td>
+                            <td className="border-b border-line px-2.5 py-2 font-mono text-[11px] text-muted">{l.reason}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
             {statsOpen ? (
               live.length === 0 ? (
                 <p className="px-4 pb-4 font-mono text-[13px] text-muted">No active accounts yet.</p>
