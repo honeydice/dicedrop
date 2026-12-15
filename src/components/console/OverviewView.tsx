@@ -13,7 +13,7 @@ function wait(minutes: number | null): string {
   return `oldest: ${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 }
 
-type RevSide = { deposits: number; credit_sales: number; card_margin: number; unrealized: number; gross: number; net: number };
+type RevSide = { deposits: number; credit_sales: number; card_margin: number; unrealized: number; gross: number; net: number; losses?: number };
 type RevenueBlock = { today: RevSide; all: RevSide };
 type PrimeEntry = { account: string; kind: string; amount: number; note: string; at: string };
 type PrimeUpcoming = { account: string; renews_at: string; days_until: number; reserved: number; est_amount: number };
@@ -128,7 +128,13 @@ export function OverviewView({ initial, initialError }: { initial: OpsOverview |
             <Tile label="Credit sales" value={money(Number(rev.all.credit_sales))} hint="service revenue" />
             <Tile label="Card margin" value={money(Number(rev.all.card_margin))} hint="realized · cashback + used cards" />
             <Tile label="Unrealized" value={money(Number(rev.all.unrealized))} hint="spread locked in unused cards" />
-            <Tile label="Net to date" value={money(Number(rev.all.net))} hint={`${money(Number(rev.today.net))} today`} tone="good" />
+            <Tile
+              label="Losses"
+              value={Number(rev.all.losses ?? 0) > 0 ? `-${money(Number(rev.all.losses ?? 0))}` : money(0)}
+              hint={`${Number(rev.today.losses ?? 0) > 0 ? '-' : ''}${money(Number(rev.today.losses ?? 0))} today · gift-card money written off`}
+              tone={Number(rev.all.losses ?? 0) > 0 ? 'bad' : undefined}
+            />
+            <Tile label="Net to date" value={money(Number(rev.all.net))} hint={`${money(Number(rev.today.net))} today · after losses`} tone="good" />
           </section>
         </>
       ) : null}
