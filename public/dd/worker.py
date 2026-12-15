@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.84.5"
+VERSION = "0.85.0"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -1649,6 +1649,10 @@ def run_in_account_browser(label, note, work, reason="", summary=None):
     profile_id = ""
     engine = "kameleo"
     result, error, shot, exit_ip = None, "", "", ""
+    try:
+        current_job["label"] = label  # so a page seen anywhere in this job can be tied to the account
+    except Exception:
+        pass
     data_meter = {"bytes": 0}
     stage = ["getting ready"]
     opened_at = time.time()
@@ -2115,6 +2119,50 @@ def click_text(page, texts):
 _ticking = threading.local()
 
 
+def account_lost_page(page):
+    """True on Amazon's "Account on hold temporarily ... verify your identity with a photo of your government-issued
+    ID" page. Amazon shows it in place of every page once it has locked the account."""
+    try:
+        low = page_words(page, 900).lower()
+    except Exception:
+        return False
+    return ("account on hold temporarily" in low
+            or ("recover your account" in low and "government-issued id" in low)
+            or ("verify your identity" in low and "government-issued id" in low and "on hold" in low))
+
+
+def account_lost_check(page):
+    """Reports a lost account to DiceDrop (which archives it, closes its un-shipped orders as Cancelled by Amazon
+    and writes off its balance) and stops the job. Does nothing on any other page."""
+    try:
+        if not account_lost_page(page):
+            return
+    except Exception:
+        return
+    label = ""
+    try:
+        label = current_job.get("label") or ""
+    except Exception:
+        label = ""
+    order_no = ""
+    shot = ""
+    try:
+        found = re.search(r"\b(\d{3}-\d{7}-\d{7})\b", page_words(page, 2500))
+        order_no = found.group(1) if found else ""
+    except Exception:
+        pass
+    try:
+        shot = picture(page, card_only=False) or ""
+    except Exception:
+        shot = ""
+    log("ACCOUNT LOST: Amazon put " + (label or "this account") + " on hold and asks for a government ID" + ((" · order " + order_no) if order_no else ""))
+    if label:
+        report(label, session_state="locked", account_lost=True, lost_order=order_no, done=True, note="account lost",
+               error="ACCOUNT LOST · Amazon put the account on hold and asks for a government-issued ID" + ((" · order " + order_no) if order_no else ""),
+               screenshot=shot)
+    raise Stop("Amazon has put this account on hold and asks for a government-issued ID. The account is lost.")
+
+
 def settle(page):
     try:
         page.wait_for_load_state("domcontentloaded", timeout=45000)
@@ -2125,6 +2173,9 @@ def settle(page):
     # in any kind of job. (The guard stops this from calling itself while it is ticking.)
     if getattr(_ticking, "on", False):
         return
+    # Amazon's "Account on hold temporarily · verify your identity with a government-issued ID" page means the
+    # account is gone. Say so once, with a picture and the order number the page names, and end the job.
+    account_lost_check(page)
     _ticking.on = True
     try:
         if human_check(page) and pass_human_checkbox(page):
