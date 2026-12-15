@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.84.4"
+VERSION = "0.84.5"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -4675,15 +4675,24 @@ def check_order(page, order):
             # 0.84.4: a just-placed order shows its status ("Order received") only on Track Package, not on Order
             # Details. Click Track package first, the way a person would, and picture that page.
             try:
+                if not order_page_ok(page, number):
+                    page.goto(ORDER_DETAILS + number, wait_until="domcontentloaded", timeout=90000)
+                    settle(page)
                 if order_page_ok(page, number) and click_text(page, ["Track package", "Track Package"]):
                     settle(page)
-                    result["screenshot"] = picture(page, card_only=True) or ""
+                    result["shot_via"] = "track package"
+                    # 0.84.5: the "Order received" Track Package page carries no order number and no delivery
+                    # estimate, so it is never "recognised" as this order's page. It was reached by clicking this
+                    # order's own Track package button, so it is this order: snap it below Amazon's header.
+                    result["screenshot"] = picture(page, card_only=True) or below_header_shot(page)
                     if result["screenshot"]:
                         log("order " + number + ": no picture on the first look, took one from Track Package")
+                else:
+                    result["shot_via"] = "no Track package button on the order page"
             except Stop:
                 raise
-            except Exception:
-                pass
+            except Exception as failure:
+                result["shot_via"] = "Track package failed: " + str(failure)[:60]
             if not result.get("screenshot"):
                 result["screenshot"] = order_shot(page, number) or ""
             if result["screenshot"]:
@@ -4694,8 +4703,34 @@ def check_order(page, order):
             pass
         if not result.get("screenshot"):
             result["shot_error"] = why_no_shot(page, number)
+            try:
+                path = re.sub(r"[?#].*$", "", (page.url or "").replace("https://www.amazon.com", ""))[:60]
+            except Exception:
+                path = ""
+            result["shot_error"] += " · tried: " + str(result.get("shot_via") or "nothing") + (" · ended on " + path if path else "")
             log("order " + number + ": no screenshot · " + result["shot_error"])
     return result
+
+
+def below_header_shot(page):
+    """0.84.5: the page as the operator snaps it, from just below Amazon's header (which carries the account
+    name) down. Only used on a page reached from this order's own Track package button."""
+    try:
+        page.evaluate("window.scrollTo(0, 0)")
+        top = 120
+        nav = page.locator("#navbar, #navbar-main, header#navbar-main, #nav-belt").first
+        if nav.count() > 0:
+            box = nav.bounding_box()
+            if box:
+                top = int(box["y"] + box["height"]) + 4
+        view = page.viewport_size or {"width": 1280, "height": 900}
+        height = max(200, min(800, view["height"] - top))
+        shot = page.screenshot(type="jpeg", quality=70, clip={"x": 0, "y": top, "width": view["width"], "height": height})
+        return base64.b64encode(shot).decode()
+    except Stop:
+        raise
+    except Exception:
+        return ""
 
 
 def why_no_shot(page, number):
