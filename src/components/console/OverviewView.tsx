@@ -124,17 +124,16 @@ export function OverviewView({ initial, initialError }: { initial: OpsOverview |
             <span className="rounded bg-raised px-1.5 py-0.5 text-[10px] text-muted">DiceDrop</span>
           </div>
           <section aria-label="Revenue" className="mb-5 flex flex-wrap gap-3">
-            <Tile label="Gross to date" value={money(Number(rev.all.gross))} hint={`${money(Number(rev.today.gross))} today`} />
-            <Tile label="Credit sales" value={money(Number(rev.all.credit_sales))} hint="service revenue" />
-            <Tile label="Card margin" value={money(Number(rev.all.card_margin))} hint="realized · cashback + used cards" />
-            <Tile label="Unrealized" value={money(Number(rev.all.unrealized))} hint="spread locked in unused cards" />
+            <Tile label="Gross to date" value={money(Number(rev.all.gross))} />
+            <Tile label="Credit sales" value={money(Number(rev.all.credit_sales))} />
+            <Tile label="Card margin" value={money(Number(rev.all.card_margin))} />
+            <Tile label="Unrealized" value={money(Number(rev.all.unrealized))} />
             <Tile
               label="Losses"
               value={Number(rev.all.losses ?? 0) > 0 ? `-${money(Number(rev.all.losses ?? 0))}` : money(0)}
-              hint={`${Number(rev.today.losses ?? 0) > 0 ? '-' : ''}${money(Number(rev.today.losses ?? 0))} today · gift-card money written off`}
               tone={Number(rev.all.losses ?? 0) > 0 ? 'bad' : undefined}
             />
-            <Tile label="Net to date" value={money(Number(rev.all.net))} hint={`${money(Number(rev.today.net))} today · after losses`} tone="good" />
+            <Tile label="Net to date" value={money(Number(rev.all.net))} tone="good" />
           </section>
         </>
       ) : null}
