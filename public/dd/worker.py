@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.84.2"
+VERSION = "0.84.3"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -3818,9 +3818,26 @@ def picture(page, card_only=True):
             return base64.b64encode(block.first.screenshot(type="jpeg", quality=70)).decode()
     except Exception:
         pass
-    # No tracking card was found. Never fall back to a page shot: a single order's details page exposes the
-    # account's name, address, gift-card balance and payment method, and the Your Orders list exposes other
-    # customers. No safe card → no picture; the next order check retries once the track page is available.
+    # 0.84.3: no progress card (a just-placed order's Track Package page reads "Order received · We will email you
+    # when we have an estimated delivery date" and has no Shipped/Delivered tracker). Picture the page from its
+    # status heading down instead, the way an operator would snap it. The crop starts just above the heading, so
+    # Amazon's header with the account name is never in it.
+    try:
+        head = page.locator("text=/^(Order received|Order placed|Preparing for shipment|Not yet shipped|Arriving|Now expected|Expected|Delivered|Out for delivery|Shipped|On the way)/").first
+        if head.count() > 0 and head.is_visible():
+            head.scroll_into_view_if_needed(timeout=5000)
+            box = head.bounding_box()
+            view = page.viewport_size or {"width": 1280, "height": 900}
+            if box:
+                top = max(0, box["y"] - 60)
+                height = max(200, min(760, view["height"] - top))
+                shot = page.screenshot(type="jpeg", quality=70,
+                                       clip={"x": 0, "y": top, "width": view["width"], "height": height})
+                return base64.b64encode(shot).decode()
+    except Exception:
+        pass
+    # Never a full page shot from the top: the header carries the account name, and the Your Orders list shows
+    # other customers' orders. Nothing found → no picture; the watch retries and flags it after 15 minutes.
     return ""
 
 
@@ -4676,7 +4693,7 @@ def why_no_shot(page, number):
             if "/ap/signin" in url:
                 return "Amazon asked to sign in again before the order page would open"
             return "could not open the order's own page on Amazon"
-        heading = page.locator("text=/^(Arriving|Now expected|Expected|Delivered|Not yet shipped|Out for delivery|Shipped|On the way)/")
+        heading = page.locator("text=/^(Order received|Order placed|Preparing for shipment|Arriving|Now expected|Expected|Delivered|Not yet shipped|Out for delivery|Shipped|On the way)/")
         if heading.count() == 0:
             words = " ".join(page_words(page, 1500).split())
             found = re.search(r"(Order received|Order placed|Preparing for shipment|Not yet shipped|Payment (?:pending|declined)[^.]{0,40})", words, re.I)
