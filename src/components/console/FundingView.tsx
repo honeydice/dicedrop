@@ -28,9 +28,29 @@ function parseCsv(text: string): Parsed {
   // Where each column sits. Default is Brand, Value, Code, Order #, Supplier; a header row re-maps them by name,
   // so a supplier's own export (any column order) is read correctly.
   const col = { brand: 0, value: 1, code: 2, order: 3, supplier: 4 };
-  const cells = (l: string) => l.split(',').map((s) => s.trim().replace(/^"|"$/g, ''));
+  // A real CSV split: a quoted cell may hold commas ("Face Value, in $"). Values some suppliers prefix with an
+  // apostrophe so Excel keeps them as text ('AQJY...) have it removed.
+  const cells = (l: string) => {
+    const out: string[] = [];
+    let cur = '';
+    let q = false;
+    for (let i = 0; i < l.length; i++) {
+      const ch = l[i];
+      if (q) {
+        if (ch === '"' && l[i + 1] === '"') { cur += '"'; i++; }
+        else if (ch === '"') q = false;
+        else cur += ch;
+      } else if (ch === '"') q = true;
+      else if (ch === ',') { out.push(cur); cur = ''; }
+      else cur += ch;
+    }
+    out.push(cur);
+    return out.map((s) => s.trim().replace(/^'+/, '').trim());
+  };
   const head = lines.length ? cells(lines[0]) : [];
-  const isHeader = head.some((h) => /^(brand|value|amount|code|claim code|order|order\s*(#|no|number|id)|supplier|vendor)$/i.test(h));
+  const isHeader = head.some((h) => /^(brand|value|amount|code|claim code|order|order\s*(#|no|number|id)|supplier|vendor|pin|card\s*(number|no\.?|#|code)|face value.*|denomination)$/i.test(h));
+  // Some suppliers (Card Depot) put the claim code under "Card Number" and leave a separate PIN column empty.
+  let pinCol = -1;
   if (isHeader) {
     const find = (re: RegExp, not?: RegExp) => head.findIndex((h) => re.test(h) && !(not && not.test(h)));
     const set = (k: keyof typeof col, i: number) => { col[k] = i; };
@@ -38,14 +58,17 @@ function parseCsv(text: string): Parsed {
     set('supplier', find(/supplier|vendor|issuer|seller|store|source|merchant/i));
     const b = find(/brand|type|product/i); if (b >= 0) set('brand', b);
     const v = find(/value|amount|denom|face|price/i); if (v >= 0) set('value', v);
-    const c = find(/code|claim|pin/i, /order/i); if (c >= 0) set('code', c);
+    const c = find(/code|claim|card\s*(number|no\.?|#)|serial/i, /order|pin|zip|postal/i);
+    pinCol = find(/^pin$|pin\b/i, /order|zip|postal/i);
+    if (c >= 0) set('code', c);
+    else if (pinCol >= 0) { set('code', pinCol); pinCol = -1; }
   }
   for (const l of isHeader ? lines.slice(1) : lines) {
     if (/^brand\s*,/i.test(l)) continue; // header
     const p = cells(l);
     const brand = p[col.brand] || 'Amazon';
     const value = parseFloat((p[col.value] || '').replace(/[^0-9.]/g, ''));
-    const code = p[col.code];
+    const code = p[col.code] || (pinCol >= 0 ? p[pinCol] : '');
     const order = col.order >= 0 ? p[col.order] || '' : '';
     const supplier = col.supplier >= 0 ? p[col.supplier] || '' : '';
     if (!code || !(value > 0)) {
@@ -124,7 +147,7 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
   }
   const caret = (col: 'face' | 'remaining') => (sortCol !== col ? '↕' : sortDir === 'asc' ? '↑' : '↓');
 
-  function review(text: string) {
+  function review(text: string, fileName = '') {
     const parsed = parseCsv(text);
     if (!parsed.rows.length) {
       setStaged(null);
@@ -135,8 +158,12 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
     setStaged(parsed);
     // Pre-fill the supplier and its order number when the file carries one value for every card.
     const only = (k: 'order' | 'supplier') => { const u = Array.from(new Set(parsed.rows.map((r) => r[k] || ''))); return u.length === 1 ? u[0] : ''; };
-    setSupOrder(only('order'));
-    setSupplier(only('supplier'));
+    // A supplier's export often carries its name and order number in the file name, e.g.
+    // "CardDepot_LKXHN6AE_cards_12-15-2026.csv": use them when the file itself has no such columns.
+    const hint = fileName.match(/^([A-Za-z][A-Za-z ]*?)[_-]([A-Z0-9]{5,14})[_-]cards?(?![A-Za-z])/i);
+    const hintSupplier = hint ? hint[1].replace(/([a-z])([A-Z])/g, '$1 $2').trim() : '';
+    setSupOrder(only('order') || (hint ? hint[2].toUpperCase() : ''));
+    setSupplier(only('supplier') || hintSupplier);
   }
 
   async function onFile(e: ChangeEvent<HTMLInputElement>) {
@@ -149,9 +176,9 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
         const XLSX = await import('xlsx');
         const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
         const sheet = wb.Sheets[wb.SheetNames[0]];
-        review(XLSX.utils.sheet_to_csv(sheet));
+        review(XLSX.utils.sheet_to_csv(sheet), f.name);
       } else {
-        review(await f.text());
+        review(await f.text(), f.name);
       }
     } catch {
       setMsg({ text: 'Could not read that file. Export it as CSV or .xlsx and try again.', tone: 'warn' });
