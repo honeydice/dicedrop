@@ -18,6 +18,7 @@ export function ThemeToggle() {
     document.documentElement.setAttribute('data-theme', next);
     try {
       localStorage.setItem('dd-theme', next);
+      document.cookie = `dd-theme=${next};path=/;max-age=31536000;samesite=lax`;
     } catch {
       // Private windows may block storage; the theme still applies for this visit.
     }
