@@ -38,7 +38,8 @@ const REPLY = `{
     "status": "pending",
     "order_number": "22-15411-33373"
   },
-  "duplicate": false
+  "duplicate": false,
+  "account": { "fulfillment_balance": 134.72, "funds": 134.72, "credits": 55, "credits_reserved": 0, "as_of": "2026-12-15T19:19:46Z" }
 }`;
 
 const PULSE = `{
@@ -46,6 +47,7 @@ const PULSE = `{
   "event": "order.ordered",
   "created_at": "2026-11-19T21:40:12Z",
   "fulfilled_by": "DiceDrop",
+  "account": { "fulfillment_balance": 123.71, "funds": 123.71, "credits": 54, "credits_reserved": 0, "as_of": "2026-11-19T21:40:12Z" },
   "order": {
     "dicedrop_order_id": "DD-100042",
     "order_number": "22-15411-33373",
@@ -192,6 +194,7 @@ export default async function DocsPage() {
           rows={[
             ['GET /api/v1/orders/{id}', 'One order with its events, shipment (carrier, tracking number, delivery window) and proof screenshots. {id} is the id or the DiceDrop number (DD-100042).'],
             ['GET /api/v1/orders?order_number=...', 'Find orders by your own order number or by status.'],
+            ['GET /api/v1/balance', 'Your wallet funds, order credits, credits held by orders in progress, and what is waiting to be bought. You rarely need to call it: the same balance comes back as an account object on every order reply and inside every pulse.'],
             ['POST /api/v1/orders/{id}/cancel', 'Ask to cancel. Also /hold and /retry.'],
           ]}
         />

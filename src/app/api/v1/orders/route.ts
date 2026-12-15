@@ -136,11 +136,13 @@ export async function POST(req: Request) {
         reason === 'account_paused' ? 'This account is paused. Contact us to resume ordering.'
           : reason === 'insufficient_credits' ? 'Insufficient ordering credits. Add credits to place orders.'
             : 'Insufficient wallet funds for this order. Add funds to place orders.';
-      return apiError(reason === 'account_paused' ? 403 : 402, reason, message);
+      // The reply carries the balance and credits, so the client can show why it was turned away.
+      return NextResponse.json({ error: { code: reason, message }, account: data.account ?? null }, { status: reason === 'account_paused' ? 403 : 402 });
     }
 
     const duplicate = Boolean(data?.duplicate);
-    return NextResponse.json({ order: publicOrder(data.order), duplicate, requeued: Boolean(data?.requeued) }, { status: duplicate ? 200 : 201 });
+    // account: the client's fulfillment balance and credits right now, on every reply.
+    return NextResponse.json({ order: publicOrder(data.order), duplicate, requeued: Boolean(data?.requeued), account: data?.account ?? null }, { status: duplicate ? 200 : 201 });
   } catch {
     return apiError(500, 'server_error', 'Something went wrong. Nothing was placed.');
   }

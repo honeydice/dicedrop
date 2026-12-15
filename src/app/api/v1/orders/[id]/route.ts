@@ -29,7 +29,23 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const proofs = bought ? (Array.isArray(data.proofs) ? data.proofs : []).filter((p: any) => ['ordered', 'shipped', 'delivered', 'delivery_photo'].includes(p.kind)) : [];
     const shipment = data.shipment ? { ...data.shipment, status: order.status } : null;
-    return NextResponse.json({ order, events, shipment, proofs });
+    // The client's fulfillment balance and credits right now ride along on every order reply.
+    let account = null;
+    try {
+      const bal = await auth.db.rpc('dd_api_balance', { p_key: auth.key });
+      if (!bal.error && bal.data) {
+        account = {
+          fulfillment_balance: Number(bal.data.funds ?? 0),
+          funds: Number(bal.data.funds ?? 0),
+          credits: Number(bal.data.credits ?? 0),
+          credits_reserved: Number(bal.data.credits_reserved ?? 0),
+          as_of: bal.data.as_of ?? new Date().toISOString(),
+        };
+      }
+    } catch {
+      account = null;
+    }
+    return NextResponse.json({ order, events, shipment, proofs, account });
   } catch {
     return apiError(500, 'server_error', 'Something went wrong.');
   }
