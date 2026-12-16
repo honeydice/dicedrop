@@ -103,6 +103,47 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
   const [supplier, setSupplier] = useState('');
   const [supOrder, setSupOrder] = useState('');
   const [sourcing, setSourcing] = useState('');
+  // Cards typed in by hand (a supplier with no file to export): one order, any number of cards.
+  const [manualOpen, setManualOpen] = useState(false);
+  const [manualRows, setManualRows] = useState<{ value: string; code: string }[]>([{ value: '', code: '' }]);
+  const [manualBrand, setManualBrand] = useState('Amazon');
+  const cleanCode = (c: string) => c.replace(/\s+/g, '').replace(/^'+/, '').toUpperCase();
+  const manualGood = manualRows.filter((r) => Number(r.value) > 0 && cleanCode(r.code).length >= 8);
+  const manualTotal = manualGood.reduce((t, r) => t + Number(r.value), 0);
+  const setManualRow = (i: number, patch: Partial<{ value: string; code: string }>) =>
+    setManualRows((rows) => rows.map((r, n) => (n === i ? { ...r, ...patch } : r)));
+  // Pasting several lines into a code box fills one card per line ("CODE" or "CODE 25" or "25, CODE").
+  function pasteManual(i: number, text: string): boolean {
+    const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    if (lines.length < 2) return false;
+    const fallback = manualRows[i]?.value || '';
+    const made = lines.map((l) => {
+      const parts = l.split(/[\s,;\t]+/).filter(Boolean);
+      const amount = parts.find((x) => /^\$?\d+(\.\d{1,2})?$/.test(x) && x.replace('$', '').length <= 6);
+      const code = parts.filter((x) => x !== amount).join('');
+      return { value: amount ? amount.replace('$', '') : fallback, code };
+    });
+    setManualRows((rows) => [...rows.slice(0, i), ...made, ...rows.slice(i + 1)]);
+    return true;
+  }
+  function reviewManual() {
+    const seen = new Set<string>();
+    const rows: Staged[] = [];
+    let dup = 0;
+    for (const r of manualGood) {
+      const code = cleanCode(r.code);
+      if (seen.has(code)) { dup++; continue; }
+      seen.add(code);
+      rows.push({ brand: manualBrand.trim() || 'Amazon', value: Number(r.value), code });
+    }
+    if (!rows.length) {
+      setMsg({ text: 'Enter at least one card: a value and its claim code.', tone: 'warn' });
+      return;
+    }
+    setMsg(null);
+    setStaged({ rows, dup, bad: manualRows.filter((r) => (r.value || r.code) && !(Number(r.value) > 0 && cleanCode(r.code).length >= 8)).length });
+    setManualOpen(false);
+  }
   // Amazon's answer for a rejected card: its words and the picture taken on the redeem page, for the card issuer.
   const [proof, setProof] = useState<{ image: string | null; said: string | null; at: string | null; account: string | null; code_tail: string; supplier: string | null; supplier_order: string | null; face: number } | null>(null);
   async function openProof(id: string) {
@@ -205,6 +246,7 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
         await supabase.rpc('dd_ops_batch_cost', { p_batch_no: r.batch_no, p_cash_paid: paid > 0 ? paid : null, p_cashback: back > 0 ? back : null });
       }
       setStaged(null);
+      setManualRows([{ value: '', code: '' }]);
       setCashPaid('');
       setCashback('');
       setSupplier('');
@@ -338,9 +380,74 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
           onChange={onFile}
         />
         <button className={btnAccent} onClick={() => fileRef.current?.click()}>⬆ Import CSV / Excel</button>
+        <button className={btn} onClick={() => { setStaged(null); setManualOpen((o) => !o); }} title="Type cards in by hand when the supplier has no file to export">＋ Add cards by hand</button>
         <a href="/funding/ledger" className={btn}>Ledger →</a>
         {msg ? <span className={`font-mono text-[12px] ${msg.tone === 'ok' ? 'text-fg' : 'text-warn'}`}>{msg.text}</span> : null}
       </div>
+
+      {manualOpen ? (
+        <div className="mb-4">
+          <Card title="New card order · typed in by hand">
+            <div className="px-4 py-3 sm:px-5">
+              <p className="m-0 mb-3 font-mono text-[12px] text-muted">
+                One row per card. Paste several codes at once into any code box, one per line, and each becomes its own card. Supplier, order number, what you paid and card rewards come on the next step.
+              </p>
+              <div className="mb-3 flex flex-wrap items-end gap-3">
+                <div>
+                  <label htmlFor="manual-brand" className="mb-1 block font-mono text-[11px] uppercase tracking-wide text-muted">Brand</label>
+                  <input id="manual-brand" value={manualBrand} onChange={(e) => setManualBrand(e.target.value)} className="w-36 border border-edge bg-ink px-2.5 py-1.5 font-mono text-[13px] text-fg" />
+                </div>
+                <span className="font-mono text-[12px] text-soft">
+                  {manualGood.length} card{manualGood.length === 1 ? '' : 's'} ready · {money2(manualTotal)} face value
+                </span>
+              </div>
+              <div className="flex flex-col gap-2">
+                {manualRows.map((r, i) => (
+                  <div key={i} className="flex flex-wrap items-center gap-2">
+                    <span className="w-6 text-right font-mono text-[12px] text-muted">{i + 1}</span>
+                    <div className="flex items-center gap-1">
+                      <span className="font-mono text-[13px] text-muted">$</span>
+                      <input
+                        aria-label={`Card ${i + 1} value`}
+                        type="number" min="0" step="0.01" inputMode="decimal"
+                        value={r.value}
+                        onChange={(e) => setManualRow(i, { value: e.target.value })}
+                        placeholder="25"
+                        className="w-24 border border-edge bg-ink px-2.5 py-1.5 font-mono text-[13px] text-fg"
+                      />
+                    </div>
+                    <input
+                      aria-label={`Card ${i + 1} claim code`}
+                      value={r.code}
+                      onChange={(e) => setManualRow(i, { code: e.target.value })}
+                      onPaste={(e) => { if (pasteManual(i, e.clipboardData.getData('text'))) e.preventDefault(); }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && i === manualRows.length - 1) setManualRows((rows) => [...rows, { value: rows[rows.length - 1]?.value ?? '', code: '' }]);
+                      }}
+                      placeholder="claim code"
+                      autoCapitalize="characters" autoComplete="off" spellCheck={false}
+                      className="min-w-[14rem] flex-1 border border-edge bg-ink px-2.5 py-1.5 font-mono text-[13px] text-fg"
+                    />
+                    <button
+                      className="border border-edge bg-raised px-2 py-1 font-mono text-[11px] text-muted hover:text-fg disabled:opacity-40"
+                      disabled={manualRows.length === 1}
+                      onClick={() => setManualRows((rows) => rows.filter((_, n) => n !== i))}
+                      aria-label={`Remove card ${i + 1}`}
+                    >
+                      remove
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 border-t border-line px-4 py-3 sm:px-5">
+              <button className={btn} onClick={() => setManualRows((rows) => [...rows, { value: rows[rows.length - 1]?.value ?? '', code: '' }])}>＋ add another card</button>
+              <button className={btnAccent} onClick={reviewManual} disabled={!manualGood.length}>Next: order details →</button>
+              <button className={btn} onClick={() => { setManualOpen(false); setManualRows([{ value: '', code: '' }]); }}>Cancel</button>
+            </div>
+          </Card>
+        </div>
+      ) : null}
 
       {staged ? (
         <div className="mb-4">
@@ -420,6 +527,11 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
               <button className={btnAccent} onClick={save} disabled={busy || missingOrder} title={missingOrder ? 'Enter the supplier order number first' : undefined}>
                 {busy ? 'Saving…' : '✓ Save to library'}
               </button>
+              {manualGood.length ? (
+                <button className={btn} onClick={() => { setStaged(null); setManualOpen(true); }} disabled={busy}>
+                  ← edit cards
+                </button>
+              ) : null}
               <button className={btn} onClick={() => { setStaged(null); setCashPaid(''); setCashback(''); }} disabled={busy}>
                 Cancel
               </button>
