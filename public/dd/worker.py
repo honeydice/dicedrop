@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.87.0"
+VERSION = "0.87.1"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -1319,6 +1319,31 @@ def run_proxy_diag(profile_name):
         out["saved_new_session"] = "ok " + str(proxy_exit_ip(rotated))
     except BaseException as failure:
         out["saved_new_session"] = "failed: " + str(failure)[:160]
+    # Which part of the saved login's targeting is the one with no exits: the same login with pieces left out.
+    try:
+        base = str(proxy.get("username") or "")
+        def without(u, *keys):
+            for k in keys:
+                u = re.sub(r"-" + k + r"-[^-]+", "", u)
+            return u
+        variants = {
+            "no_isp": without(base, "isp"),
+            "no_isp_no_city": without(base, "isp", "city"),
+            "no_isp_no_city_no_region": without(base, "isp", "city", "region"),
+            "no_type": without(base, "type"),
+            "no_isp_no_type": without(base, "isp", "type"),
+            "country_only": without(base, "isp", "city", "region", "type"),
+        }
+        out["variants"] = {}
+        for vname, vuser in variants.items():
+            trial = dict(proxy)
+            trial["username"] = rotate_sid(vuser)
+            try:
+                out["variants"][vname] = "ok " + str(proxy_exit_ip(trial))
+            except BaseException as failure:
+                out["variants"][vname] = "failed: " + str(failure)[:80]
+    except BaseException as failure:
+        out["variants_error"] = str(failure)[:160]
     # A brand-new proxy login straight from Multilogin.
     for body in ({"country": "us", "sessionType": "sticky", "protocol": "socks5"},
                  {"country": "us", "sessionType": "sticky", "protocol": "socks5", "IPTTL": 3600, "count": 1}):
