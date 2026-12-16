@@ -198,7 +198,7 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
   const s = data.stats;
 
   // Default order when no column sort is active: New first, then Assigned, then used/empty, then lost.
-  const STATUS_RANK: Record<OpsCard['status'], number> = { paused: -1, new: 0, assigned: 1, used: 2, lost: 3 };
+  const STATUS_RANK: Record<OpsCard['status'], number> = { paused: -1, new: 0, assigned: 1, used: 2, lost: 3, refunded: 4 };
   const remainingVal = (c: OpsCard) => (c.status === 'new' ? c.face_value : c.status === 'used' ? 0 : c.remaining);
 
   const rows = useMemo(() => {
