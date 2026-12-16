@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.87.1"
+VERSION = "0.88.0"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -1518,6 +1518,7 @@ def ip_gate_open(label, secrets, reason):
     is_warm = (reason or "").startswith("warm")
     last_proxy_err = None
     read_any = False
+    read_fails = 0
     for attempt in range(2 if is_warm else 10):
         test_proxy = dict(proxy)
         test_proxy["username"] = attempt_user
@@ -1534,6 +1535,16 @@ def ip_gate_open(label, secrets, reason):
             # Instead of giving up on the first bad read, rotate to a fresh session token and try the
             # next IP — the strict loop still caps the number of attempts.
             last_proxy_err = str(failure)[:100]
+            # City fallback: when the city's mobile pool has no exits at all (every session is refused), widen the
+            # same login to the whole state by leaving the city out, and if that is still refused, leave the carrier
+            # pin out too. The carrier + state + clean-IP checks below still have to pass before anything opens.
+            read_fails += 1
+            if read_fails == 2 and re.search(r"-city-[^-]+", base_user):
+                base_user = re.sub(r"-city-[^-]+", "", base_user)
+                log("ip gate: no exits for " + label + "'s city; trying the same login state-wide")
+            elif read_fails == 4 and re.search(r"-isp-[^-]+", base_user):
+                base_user = re.sub(r"-isp-[^-]+", "", base_user)
+                log("ip gate: still no exits for " + label + "; trying state-wide without the carrier pin (carrier is still checked)")
             attempt_user = rotate_sid(base_user)
             continue
         cached = None
