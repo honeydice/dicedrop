@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.86.0"
+VERSION = "0.87.0"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -1289,9 +1289,78 @@ def mlx_create_profile(name, spec):
     return new_id, name
 
 
+def run_proxy_diag(profile_name):
+    """Read-only look at why a profile's proxy refuses to connect. Changes nothing on the profile.
+    Tries the saved proxy login against two sites, asks Multilogin for a brand-new proxy login and tries that too,
+    and asks Multilogin how much proxy data the account has. The password is never reported."""
+    out = {"diag": True, "profile": profile_name, "box": socket.gethostname()}
+    try:
+        _folder, pid = mlx_find(profile_name, {"mlx_profile": profile_name})
+        meta = mlx_request("POST", MLX_API + "/profile/metas", {"ids": [pid]}, token=mlx_token())
+        profs = (meta.get("data") or {}).get("profiles") or []
+        proxy = ((profs[0].get("parameters") if profs else {}) or {}).get("proxy") or {}
+    except Exception as failure:
+        out["error"] = "could not read the profile's proxy: " + str(failure)[:220]
+        return out
+    out["saved"] = {"host": proxy.get("host"), "port": proxy.get("port"), "type": proxy.get("type"), "username": proxy.get("username")}
+    for name, target, path in (("saved_ipify", "api.ipify.org", "/?format=json"), ("saved_amazon", "www.amazon.com", "/robots.txt")):
+        try:
+            if name == "saved_ipify":
+                out[name] = "ok " + str(proxy_exit_ip(proxy))
+            else:
+                raw = _socks5_https_get(proxy.get("host"), proxy.get("port") or 0, str(proxy.get("username") or ""), str(proxy.get("password") or ""), target, path)
+                out[name] = "ok " + raw[:40].replace("\r\n", " ")
+        except BaseException as failure:
+            out[name] = "failed: " + str(failure)[:160]
+    # The same saved login with a fresh session token (what the gate's retries do).
+    try:
+        rotated = dict(proxy)
+        rotated["username"] = rotate_sid(str(proxy.get("username") or ""))
+        out["saved_new_session"] = "ok " + str(proxy_exit_ip(rotated))
+    except BaseException as failure:
+        out["saved_new_session"] = "failed: " + str(failure)[:160]
+    # A brand-new proxy login straight from Multilogin.
+    for body in ({"country": "us", "sessionType": "sticky", "protocol": "socks5"},
+                 {"country": "us", "sessionType": "sticky", "protocol": "socks5", "IPTTL": 3600, "count": 1}):
+        try:
+            reply = mlx_request("POST", "https://profile-proxy.multilogin.com/v1/proxy/connection_url", body, token=mlx_token(), timeout=40)
+        except BaseException as failure:
+            out["fresh_request"] = "failed: " + str(failure)[:300]
+            continue
+        data = reply.get("data")
+        line = data[0] if isinstance(data, list) and data else data
+        if not isinstance(line, str) or line.count(":") < 3:
+            out["fresh_request"] = "unexpected answer: " + json.dumps(reply)[:300]
+            continue
+        host, port, rest = line.split(":", 2)
+        user, pwd = rest.rsplit(":", 1)
+        out["fresh_request"] = "ok"
+        out["fresh"] = {"host": host, "port": port, "username": user,
+                        "same_host": host == str(proxy.get("host")), "same_password": pwd == str(proxy.get("password") or "")}
+        try:
+            out["fresh_ipify"] = "ok " + str(proxy_exit_ip({"host": host, "port": port, "username": user, "password": pwd, "type": "socks5"}))
+        except BaseException as failure:
+            out["fresh_ipify"] = "failed: " + str(failure)[:160]
+        break
+    # How much proxy data Multilogin says the account has.
+    for path in ("/v1/user", "/v1/user/traffic", "/v1/proxy/traffic"):
+        try:
+            request = urllib.request.Request("https://profile-proxy.multilogin.com" + path,
+                headers={"Accept": "application/json", "Authorization": "Bearer " + mlx_token(), "User-Agent": AGENT})
+            with urllib.request.urlopen(request, timeout=30) as response:
+                out["data" + path.replace("/", "_")] = response.read().decode(errors="replace")[:400]
+        except urllib.error.HTTPError as error:
+            out["data" + path.replace("/", "_")] = "http " + str(error.code) + ": " + error.read().decode(errors="replace")[:160]
+        except BaseException as failure:
+            out["data" + path.replace("/", "_")] = "failed: " + str(failure)[:120]
+    return out
+
+
 def run_ip_probe(profile_name, key):
     """Reads a Multilogin profile's proxy and checks that IP through ipapi.is, WITHOUT opening the browser.
     Proves the IP-quality gate on a real profile before it is wired into warm-up and first launch."""
+    if str(profile_name).startswith("diag:"):
+        return run_proxy_diag(str(profile_name)[5:])
     out = {"profile": profile_name}
     try:
         _folder, pid = mlx_find(profile_name, {"mlx_profile": profile_name})
