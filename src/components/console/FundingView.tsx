@@ -106,7 +106,58 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
   // Cards typed in by hand (a supplier with no file to export): one order, any number of cards.
   const [manualOpen, setManualOpen] = useState(false);
   const [manualRows, setManualRows] = useState<{ value: string; code: string }[]>([{ value: '', code: '' }]);
-  const [manualBrand, setManualBrand] = useState('Amazon');
+  const manualBrand = 'Amazon';
+  const SUPPLIERS = ['Card Center', 'G2A', 'Card Depot'];
+  const [mSupplier, setMSupplier] = useState('Card Center');
+  const [mOrder, setMOrder] = useState('');
+  const [mPaid, setMPaid] = useState('');
+  const [mRewards, setMRewards] = useState('');
+  function closeManual() {
+    setManualOpen(false);
+    setManualRows([{ value: '', code: '' }]);
+    setMOrder('');
+    setMPaid('');
+    setMRewards('');
+  }
+  // Saves the typed-in order straight to the library; the batch number is assigned on save.
+  async function saveManual() {
+    const seen = new Set<string>();
+    const rows: Staged[] = [];
+    for (const r of manualGood) {
+      const code = cleanCode(r.code);
+      if (seen.has(code)) continue;
+      seen.add(code);
+      rows.push({ brand: manualBrand, value: Number(r.value), code });
+    }
+    if (!rows.length || !mOrder.trim() || !(Number(mPaid) > 0)) return;
+    setBusy(true);
+    try {
+      const { data: res, error: rpcErr } = await supabase.rpc('dd_cards_import', { p_cards: rows, p_supplier: mSupplier, p_order: mOrder.trim() });
+      if (rpcErr) {
+        setMsg({ text: rpcErr.message, tone: 'warn' });
+        return;
+      }
+      const r = (res ?? {}) as { added?: number; skipped?: number; batch?: string | null; total_value?: number; batch_no?: number };
+      const paid = Number(mPaid);
+      const back = Number(mRewards) > 0 ? (Number(mRewards) / 100) * paid : 0;
+      if (r.batch_no && r.added) {
+        const { error: costErr } = await supabase.rpc('dd_ops_batch_cost', { p_batch_no: r.batch_no, p_cash_paid: paid, p_cashback: back > 0 ? back : null });
+        if (costErr) setMsg({ text: `Cards saved, but the price paid did not record: ${costErr.message}`, tone: 'warn' });
+      }
+      closeManual();
+      setFilt('new');
+      setDen('all');
+      setMsg({
+        text: r.added
+          ? `✓ ${r.batch} saved — ${r.added} cards · ${money2(r.total_value ?? 0)} live${r.skipped ? ` · ${r.skipped} skipped` : ''}`
+          : `Nothing added — ${r.skipped ?? 0} already in the library.`,
+        tone: r.added ? 'ok' : 'warn',
+      });
+      await refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
   const cleanCode = (c: string) => c.replace(/\s+/g, '').replace(/^'+/, '').toUpperCase();
   const manualGood = manualRows.filter((r) => Number(r.value) > 0 && cleanCode(r.code).length >= 8);
   const manualTotal = manualGood.reduce((t, r) => t + Number(r.value), 0);
@@ -125,24 +176,6 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
     });
     setManualRows((rows) => [...rows.slice(0, i), ...made, ...rows.slice(i + 1)]);
     return true;
-  }
-  function reviewManual() {
-    const seen = new Set<string>();
-    const rows: Staged[] = [];
-    let dup = 0;
-    for (const r of manualGood) {
-      const code = cleanCode(r.code);
-      if (seen.has(code)) { dup++; continue; }
-      seen.add(code);
-      rows.push({ brand: manualBrand.trim() || 'Amazon', value: Number(r.value), code });
-    }
-    if (!rows.length) {
-      setMsg({ text: 'Enter at least one card: a value and its claim code.', tone: 'warn' });
-      return;
-    }
-    setMsg(null);
-    setStaged({ rows, dup, bad: manualRows.filter((r) => (r.value || r.code) && !(Number(r.value) > 0 && cleanCode(r.code).length >= 8)).length });
-    setManualOpen(false);
   }
   // Amazon's answer for a rejected card: its words and the picture taken on the redeem page, for the card issuer.
   const [proof, setProof] = useState<{ image: string | null; said: string | null; at: string | null; account: string | null; code_tail: string; supplier: string | null; supplier_order: string | null; face: number } | null>(null);
@@ -380,26 +413,39 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
           onChange={onFile}
         />
         <button className={btnAccent} onClick={() => fileRef.current?.click()}>⬆ Import CSV / Excel</button>
-        <button className={btn} onClick={() => { setStaged(null); setManualOpen((o) => !o); }} title="Type cards in by hand when the supplier has no file to export">＋ Add cards by hand</button>
+        <button className={btn} onClick={() => { setStaged(null); setManualOpen((o) => !o); }} title="Type cards in by hand when the supplier has no file to export">＋ Add Cards</button>
         <a href="/funding/ledger" className={btn}>Ledger →</a>
         {msg ? <span className={`font-mono text-[12px] ${msg.tone === 'ok' ? 'text-fg' : 'text-warn'}`}>{msg.text}</span> : null}
       </div>
 
       {manualOpen ? (
         <div className="mb-4">
-          <Card title="New card order · typed in by hand">
+          <Card title="Add Cards">
+            <div className="flex flex-wrap items-end gap-3 border-b border-line px-4 py-3 sm:px-5">
+              <div>
+                <label htmlFor="m-supplier" className="mb-1 block font-mono text-[11px] uppercase tracking-wide text-muted">Supplier</label>
+                <select id="m-supplier" value={mSupplier} onChange={(e) => setMSupplier(e.target.value)} className="w-40 border border-edge bg-ink px-2.5 py-1.5 font-mono text-[13px] text-fg">
+                  {SUPPLIERS.map((x) => <option key={x} value={x}>{x}</option>)}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="m-order" className="mb-1 block font-mono text-[11px] uppercase tracking-wide text-muted">Order number</label>
+                <input id="m-order" value={mOrder} onChange={(e) => setMOrder(e.target.value)} placeholder="from the supplier" autoComplete="off" className="w-56 border border-edge bg-ink px-2.5 py-1.5 font-mono text-[13px] text-fg" />
+              </div>
+              <div>
+                <label htmlFor="m-paid" className="mb-1 block font-mono text-[11px] uppercase tracking-wide text-muted">Total price paid</label>
+                <input id="m-paid" type="number" min="0" step="0.01" inputMode="decimal" value={mPaid} onChange={(e) => setMPaid(e.target.value)} placeholder="0.00" className="w-32 border border-edge bg-ink px-2.5 py-1.5 font-mono text-[13px] text-fg" />
+              </div>
+              <div>
+                <label htmlFor="m-rewards" className="mb-1 block font-mono text-[11px] uppercase tracking-wide text-muted">Card rewards %</label>
+                <input id="m-rewards" type="number" min="0" step="0.01" inputMode="decimal" value={mRewards} onChange={(e) => setMRewards(e.target.value)} placeholder="optional" className="w-28 border border-edge bg-ink px-2.5 py-1.5 font-mono text-[13px] text-fg" />
+              </div>
+            </div>
             <div className="px-4 py-3 sm:px-5">
-              <p className="m-0 mb-3 font-mono text-[12px] text-muted">
-                One row per card. Paste several codes at once into any code box, one per line, and each becomes its own card. Supplier, order number, what you paid and card rewards come on the next step.
-              </p>
-              <div className="mb-3 flex flex-wrap items-end gap-3">
-                <div>
-                  <label htmlFor="manual-brand" className="mb-1 block font-mono text-[11px] uppercase tracking-wide text-muted">Brand</label>
-                  <input id="manual-brand" value={manualBrand} onChange={(e) => setManualBrand(e.target.value)} className="w-36 border border-edge bg-ink px-2.5 py-1.5 font-mono text-[13px] text-fg" />
-                </div>
-                <span className="font-mono text-[12px] text-soft">
-                  {manualGood.length} card{manualGood.length === 1 ? '' : 's'} ready · {money2(manualTotal)} face value
-                </span>
+              <div className="mb-2 flex gap-2 font-mono text-[11px] uppercase tracking-wide text-muted">
+                <span className="w-6" />
+                <span className="w-[7.25rem]">Face value</span>
+                <span>Claim code</span>
               </div>
               <div className="flex flex-col gap-2">
                 {manualRows.map((r, i) => (
@@ -408,7 +454,7 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
                     <div className="flex items-center gap-1">
                       <span className="font-mono text-[13px] text-muted">$</span>
                       <input
-                        aria-label={`Card ${i + 1} value`}
+                        aria-label={`Card ${i + 1} face value`}
                         type="number" min="0" step="0.01" inputMode="decimal"
                         value={r.value}
                         onChange={(e) => setManualRow(i, { value: e.target.value })}
@@ -439,11 +485,18 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
                   </div>
                 ))}
               </div>
+              <div className="mt-3">
+                <button className={btn} onClick={() => setManualRows((rows) => [...rows, { value: rows[rows.length - 1]?.value ?? '', code: '' }])}>＋ add card</button>
+              </div>
             </div>
             <div className="flex flex-wrap items-center gap-3 border-t border-line px-4 py-3 sm:px-5">
-              <button className={btn} onClick={() => setManualRows((rows) => [...rows, { value: rows[rows.length - 1]?.value ?? '', code: '' }])}>＋ add another card</button>
-              <button className={btnAccent} onClick={reviewManual} disabled={!manualGood.length}>Next: order details →</button>
-              <button className={btn} onClick={() => { setManualOpen(false); setManualRows([{ value: '', code: '' }]); }}>Cancel</button>
+              <button className={btnAccent} onClick={saveManual} disabled={busy || !manualGood.length || !mOrder.trim() || !(Number(mPaid) > 0)}>✓ Save cards</button>
+              <button className={btn} onClick={closeManual} disabled={busy}>Cancel</button>
+              <span className="font-mono text-[12px] text-soft">
+                {manualGood.length} card{manualGood.length === 1 ? '' : 's'} · {money2(manualTotal)} face value
+                {Number(mPaid) > 0 && manualTotal > 0 ? ` · paid ${money2(Number(mPaid))} · ${(((manualTotal - Number(mPaid)) / manualTotal) * 100).toFixed(1)}% under face` : ''}
+                {' · batch number assigned on save'}
+              </span>
             </div>
           </Card>
         </div>
@@ -527,11 +580,6 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
               <button className={btnAccent} onClick={save} disabled={busy || missingOrder} title={missingOrder ? 'Enter the supplier order number first' : undefined}>
                 {busy ? 'Saving…' : '✓ Save to library'}
               </button>
-              {manualGood.length ? (
-                <button className={btn} onClick={() => { setStaged(null); setManualOpen(true); }} disabled={busy}>
-                  ← edit cards
-                </button>
-              ) : null}
               <button className={btn} onClick={() => { setStaged(null); setCashPaid(''); setCashback(''); }} disabled={busy}>
                 Cancel
               </button>
