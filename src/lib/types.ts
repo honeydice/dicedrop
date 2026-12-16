@@ -401,7 +401,7 @@ export interface OpsCard {
   brand: string;
   face_value: number;
   code_mask: string;
-  status: 'new' | 'assigned' | 'used' | 'lost' | 'paused';
+  status: 'new' | 'assigned' | 'used' | 'lost' | 'paused' | 'refunded';
   account_label: string | null;
   remaining: number;
   batch: string | null;

@@ -10,7 +10,7 @@ type Staged = { brand: string; value: number; code: string; order?: string; supp
 type Parsed = { rows: Staged[]; dup: number; bad: number };
 
 const DENOMS = [10, 25, 50];
-const STATUSES: OpsCard['status'][] = ['paused', 'new', 'assigned', 'used', 'lost'];
+const STATUSES: OpsCard['status'][] = ['paused', 'new', 'assigned', 'used', 'lost', 'refunded'];
 const FILTERS: Array<'all' | OpsCard['status']> = ['all', ...STATUSES];
 const DENFILTERS: Array<'all' | number> = ['all', ...DENOMS];
 
@@ -202,7 +202,7 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
   const remainingVal = (c: OpsCard) => (c.status === 'new' ? c.face_value : c.status === 'used' ? 0 : c.remaining);
 
   const rows = useMemo(() => {
-    const filtered = data.cards.filter((c) => (filt === 'all' || c.status === filt) && (den === 'all' || c.face_value === den));
+    const filtered = data.cards.filter((c) => (filt === 'all' ? c.status !== 'lost' && c.status !== 'refunded' : c.status === filt) && (den === 'all' || c.face_value === den));
     if (sortCol) {
       const val = (c: OpsCard) => (sortCol === 'face' ? c.face_value : remainingVal(c));
       return [...filtered].sort((a, b) => (sortDir === 'asc' ? val(a) - val(b) : val(b) - val(a)));
@@ -300,6 +300,31 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
 
   // A paused card: put it back in use, swap in a replacement code from the issuer, or write it off.
   const [replacing, setReplacing] = useState('');
+  // Remove a card that is not on an account yet: refunded by the supplier, or written off as a loss.
+  const [removing, setRemoving] = useState<OpsCard | null>(null);
+  async function removeCard(how: 'refunded' | 'writeoff') {
+    if (!removing) return;
+    const card = removing;
+    setBusy(true);
+    setMsg(null);
+    try {
+      const { error: rpcErr } = await supabase.rpc('dd_ops_card_remove', { p_card: card.id, p_how: how });
+      if (rpcErr) {
+        setMsg({ text: rpcErr.message, tone: 'warn' });
+        return;
+      }
+      setMsg({
+        text: how === 'refunded'
+          ? `✓ ${money2(card.face_value)} card removed as refunded — its cost is off the dashboard.`
+          : `✓ ${money2(card.face_value)} card written off as a loss — it is on the lost page.`,
+        tone: 'ok',
+      });
+      await refresh();
+    } finally {
+      setRemoving(null);
+      setBusy(false);
+    }
+  }
   const [newCode, setNewCode] = useState('');
   async function reviewCard(id: string, action: 'activate' | 'replace' | 'lost' | 'pause', code?: string) {
     setBusy(true);
@@ -363,6 +388,30 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
         ]}
       />
       <ErrorNote message={error} />
+      {removing ? (
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 p-4 sm:p-10" onMouseDown={(e) => e.target === e.currentTarget && !busy && setRemoving(null)}>
+          <div role="dialog" aria-modal="true" aria-label="Remove this card" className="w-full max-w-lg border border-line bg-panel">
+            <div className="border-b border-line px-4 py-3 font-mono text-[12px] text-soft">
+              <div className="font-bold text-fg">Remove card {removing.code_mask} · {money2(removing.face_value)}</div>
+              <div className="mt-1 text-muted">
+                {removing.supplier || removing.supplier_order ? `${removing.supplier ?? ''} ${removing.supplier_order ? 'order ' + removing.supplier_order : ''}`.trim() : 'Was this card refunded?'}
+              </div>
+            </div>
+            <div className="flex flex-col gap-3 px-4 py-4">
+              <button className="border border-accent bg-accent px-3 py-2 text-left font-mono text-[12px] text-onaccent disabled:opacity-40" disabled={busy} onClick={() => removeCard('refunded')}>
+                <span className="font-bold">Refunded</span>
+                <span className="mt-0.5 block opacity-80">The supplier gave the money back. The card and what it cost come off the dashboard numbers.</span>
+              </button>
+              <button className="border border-dangerline bg-raised px-3 py-2 text-left font-mono text-[12px] text-bad disabled:opacity-40" disabled={busy} onClick={() => removeCard('writeoff')}>
+                <span className="font-bold">Write off</span>
+                <span className="mt-0.5 block opacity-80">The money is gone. {money2(removing.remaining ?? removing.face_value)} is recorded as a loss and the card moves to the lost page.</span>
+              </button>
+              <button className={btn} disabled={busy} onClick={() => setRemoving(null)}>Cancel</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       {proof ? (
         <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 p-4 sm:p-10" onMouseDown={(e) => e.target === e.currentTarget && setProof(null)}>
           <div role="dialog" aria-modal="true" aria-label="What Amazon said about this card" className="w-full max-w-4xl overflow-hidden border border-line bg-panel">
@@ -671,6 +720,9 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
                         >
                           {c.has_proof ? 'what Amazon said · screenshot' : 'what Amazon said'}
                         </button>
+                      ) : null}
+                      {(c.status === 'new' || c.status === 'paused') && !c.account_label ? (
+                        <button className="ml-2 border border-edge bg-raised px-2 py-0.5 align-middle font-mono text-[10px] text-muted hover:text-bad disabled:opacity-40" disabled={busy} title="Take this card out of the library: refunded by the supplier, or written off" onClick={() => setRemoving(c)}>remove</button>
                       ) : null}
                       {c.status === 'paused' ? (
                         <span className="ml-2 inline-flex flex-wrap items-center gap-1.5 align-middle">
