@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.88.0"
+VERSION = "0.89.0"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -1511,6 +1511,13 @@ def ip_gate_open(label, secrets, reason):
     base_user = current_user
     if not has_home and ctx.get("target_location"):
         base_user = _apply_target(base_user, ctx.get("target_location"))
+    # Carrier pin: an account with a known home carrier asks the proxy for that carrier by name. Without the pin a
+    # state-wide mobile login hands back whichever carrier it likes, and the home-carrier check then fails every try.
+    if has_home and not re.search(r"-isp-[^-]+", base_user) and "-type-" in base_user:
+        pin = "t_mobile_usa" if ("t-mobile" in home_carrier or "tmobile" in home_carrier) else ("verizon_g_home" if "verizon" in home_carrier else "")
+        if pin:
+            base_user = base_user.replace("-type-", "-isp-" + pin + "-type-", 1)
+            log("ip gate: pinned " + label + "'s proxy login to its home carrier (" + pin + ")")
     attempt_user = base_user
     d = {}
     # Warm-up is just browsing, so the gate is best-effort there: a couple of quick tries and then open anyway.
@@ -1542,7 +1549,7 @@ def ip_gate_open(label, secrets, reason):
             if read_fails == 2 and re.search(r"-city-[^-]+", base_user):
                 base_user = re.sub(r"-city-[^-]+", "", base_user)
                 log("ip gate: no exits for " + label + "'s city; trying the same login state-wide")
-            elif read_fails == 4 and re.search(r"-isp-[^-]+", base_user):
+            elif read_fails == 4 and not has_home and re.search(r"-isp-[^-]+", base_user):
                 base_user = re.sub(r"-isp-[^-]+", "", base_user)
                 log("ip gate: still no exits for " + label + "; trying state-wide without the carrier pin (carrier is still checked)")
             attempt_user = rotate_sid(base_user)
