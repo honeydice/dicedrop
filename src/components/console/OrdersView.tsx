@@ -120,13 +120,29 @@ function closedLabel(o: OpsOrder): string {
   return '';
 }
 
+/** The order was placed on Amazon (it has a placed time or an Amazon number). From then on it is never retried or
+ *  sent to another account from here, whatever state it is in, so nothing is ever ordered twice. */
+function wasPlaced(o: OpsOrder): boolean {
+  return Boolean(o.placed_at || o.amazon_order_id);
+}
+
+/** Placed, but the account does not show it. Reads "ordered" first, then what is wrong. */
+function isOrderedNotFound(o: OpsOrder): boolean {
+  return o.status === 'issue' && (o.issue_reason ?? '') === 'Not found on Amazon';
+}
+
+/** How a reason reads on screen. The stored reason stays as it is; only the wording changes. */
+function showReason(text: string | null | undefined): string {
+  return (text ?? '').replace(/^Not found on Amazon/, 'Ordered · not found on account');
+}
+
 type Action = 'retry' | 'hold' | 'cancel';
 
 function allowed(o: OpsOrder, action: Action): boolean {
   // Amazon-cancelled orders are the client's to re-send, never ours — no operator order-actions at all.
   if (isAmazonCancelled(o)) return false;
   if (isInvalidAddress(o)) return false;
-  if (action === 'retry') return o.status === 'issue' || o.status === 'held' || o.status === 'cancelled' || o.stuck;
+  if (action === 'retry') return !wasPlaced(o) && (o.status === 'issue' || o.status === 'held' || o.status === 'cancelled' || o.stuck);
   if (action === 'hold') return o.status === 'pending' || o.status === 'issue';
   return o.status !== 'shipped' && o.status !== 'delivered' && o.status !== 'cancelled';
 }
@@ -434,7 +450,7 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                 : o.status === 'delivered'
                   ? `Delivered ${/^delivered/i.test(o.checkout?.delivery_estimate ?? '') ? (o.checkout?.delivery_estimate ?? '').replace(/^delivered\s*/i, '') : o.delivered_at ? new Date(o.delivered_at).toLocaleDateString([], { month: 'short', day: 'numeric' }) : ''}`.trim()
                   : o.status === 'issue'
-                    ? (o.issue_reason ?? '')
+                    ? showReason(o.issue_reason)
                     : o.status === 'ordering' || o.status === 'held'
                       ? (o.run_note ?? '')
                       : o.status === 'pending'
@@ -471,7 +487,7 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                     )}`}
                     title={[isUnfunded(o) ? 'Client needs to fund their account — nothing will order until they do' : isWaiting(o) ? 'Waiting for an account to open up — it will order automatically when one frees, a cooldown ends, or the day resets' : o.needs_attention && !needsHelp(o) ? o.attention_reason ?? 'Needs attention' : o.return_state === 'in_progress' ? 'Return in progress — DiceDrop is watching Amazon' : o.return_state === 'completed' ? 'Return received / refunded' : note].filter(Boolean).join('')}
                   >
-                    {closedLabel(o) ? closedLabel(o) : isUnfunded(o) ? (o.issue_reason ?? '').toLowerCase() : isWaiting(o) ? 'waiting for account' : needsHelp(o) ? 'help' : o.return_state === 'in_progress' ? 'return' : o.return_state === 'completed' ? 'returned' : o.needs_attention ? 'needs attention' : o.status}
+                    {closedLabel(o) ? closedLabel(o) : isOrderedNotFound(o) ? 'ordered · not found on account' : isUnfunded(o) ? (o.issue_reason ?? '').toLowerCase() : isWaiting(o) ? 'waiting for account' : needsHelp(o) ? 'help' : o.return_state === 'in_progress' ? 'return' : o.return_state === 'completed' ? 'returned' : o.needs_attention ? 'needs attention' : o.status}
                   </span>
                   {/* 0.57.0: bought, but no screenshot after 15 minutes of retries. The order itself is fine; an operator checks it. */}
                   {o.no_screenshot_at ? (
@@ -559,7 +575,7 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                         Status
                       </div>
                       <div className="whitespace-pre-wrap break-words px-2.5 py-2 font-mono text-[13px]" style={{ color: live ? 'rgb(var(--accent))' : o.status === 'issue' && !isUnfunded(o) ? '#ef4444' : undefined }}>
-                        {live ? <span className="dd-working">{o.run_note || o.issue_reason || 'working'}</span> : (o.issue_reason || o.run_note)}
+                        {live ? <span className="dd-working">{o.run_note || o.issue_reason || 'working'}</span> : showReason(isOrderedNotFound(o) ? o.run_note || o.issue_reason : o.issue_reason || o.run_note)}
                       </div>
                     </div>
                   ) : null}
@@ -772,7 +788,7 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                         resend as new order
                       </button>
                     ) : null}
-                    {!isAmazonCancelled(o) && !isInvalidAddress(o) && ((o.status === 'issue' && !isUnfunded(o)) || o.status === 'held' || o.status === 'cancelled' || isWaiting(o)) ? (
+                    {!wasPlaced(o) && !isAmazonCancelled(o) && !isInvalidAddress(o) && ((o.status === 'issue' && !isUnfunded(o)) || o.status === 'held' || o.status === 'cancelled' || isWaiting(o)) ? (
                       <button
                         type="button"
                         disabled={busy === o.id}
