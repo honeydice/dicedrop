@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, useState } from 'react';
-import { clientDeposit, createClientRecord, createKey, getPulseLog, getSigningSecret, sellCredits, resendPulse, revokeKey, rotateKey, sendTestPulse, setClientAutoOrder, setClientBalance, setClientCredits, setClientStatus, setKeyWebhook, type PulseLine, type Result } from '@/app/(console)/actions';
+import { clientDeposit, getClientPayments, type ClientPayments, createClientRecord, createKey, getPulseLog, getSigningSecret, sellCredits, resendPulse, revokeKey, rotateKey, sendTestPulse, setClientAutoOrder, setClientBalance, setClientCredits, setClientStatus, setKeyWebhook, type PulseLine, type Result } from '@/app/(console)/actions';
 import { money, timeAgo } from '@/lib/format';
 import type { OpsClient } from '@/lib/types';
 import { Badge, btnSq as btn, btnAccentSq as btnAccent, btnDangerSq as btnDanger, Card, CHIP, type ChipTone, Dot, ErrorNote, fieldSq as field, label, PageHead, statusChipClasses, TONE, when } from './ui';
@@ -40,6 +40,14 @@ export function ClientsView({ initial, initialError, baseUrl }: { initial: OpsCl
   const [crBuyFor, setCrBuyFor] = useState('');
   const [crBuyQty, setCrBuyQty] = useState('');
   const [crBuyAmt, setCrBuyAmt] = useState('');
+
+  // Payment history: what the client has paid us, for balance and for credits.
+  const [pays, setPays] = useState<{ id: string; data: ClientPayments | null } | null>(null);
+  const loadPays = async (clientId: string) => {
+    const data = await getClientPayments(clientId);
+    if (data) setPays({ id: clientId, data });
+    else setError('The payment history could not be loaded. Try again.');
+  };
 
   const loadPulses = async (clientId: string) => {
     const lines = await getPulseLog(clientId);
@@ -230,6 +238,18 @@ const { order } = await res.json();   // order.id, order.status
                                   }}
                                 >
                                   {pulses?.id === c.id ? 'Hide pulses' : 'Pulses'}
+                                </button>
+                                <button
+                                  type="button"
+                                  className={btn}
+                                  aria-expanded={pays?.id === c.id}
+                                  onClick={() => {
+                                    if (pays?.id === c.id) return setPays(null);
+                                    setPays({ id: c.id, data: null });
+                                    void loadPays(c.id);
+                                  }}
+                                >
+                                  {pays?.id === c.id ? 'Hide payments' : 'Payment history'}
                                 </button>
                               </div>
 
@@ -474,6 +494,42 @@ const { order } = await res.json();   // order.id, order.status
                                   ))
                                 )}
                               </div>
+
+                              {pays?.id === c.id ? (
+                                <div className="mt-4 border border-edge bg-ink font-mono text-xs">
+                                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-divider bg-panel/40 px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-wide text-soft">
+                                    <span>Payment history</span>
+                                    {pays.data ? (
+                                      <span className="font-normal normal-case tracking-normal text-muted">
+                                        {pays.data.payments.length} payment{pays.data.payments.length === 1 ? '' : 's'} · balance {money(pays.data.balance_paid)} · credits {money(pays.data.credits_paid)} ({pays.data.credits_bought.toLocaleString()} bought) · total {money(pays.data.balance_paid + pays.data.credits_paid)}
+                                      </span>
+                                    ) : null}
+                                  </div>
+                                  {pays.data === null ? (
+                                    <div className="px-4 py-2.5 text-muted">loading</div>
+                                  ) : pays.data.payments.length === 0 ? (
+                                    <div className="px-4 py-2.5 text-muted">no payments yet</div>
+                                  ) : (
+                                    <div className="max-h-80 overflow-y-auto">
+                                      {pays.data.payments.map((p) => (
+                                        <div key={p.id} className="flex items-center gap-3 border-b border-divider px-4 py-1.5 last:border-b-0">
+                                          <span className="w-[190px] shrink-0 text-muted">
+                                            {new Date(p.at).toLocaleString([], { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' })}
+                                          </span>
+                                          <span className={`w-[70px] shrink-0 ${p.kind === 'balance' ? 'text-accent' : 'text-fg'}`}>{p.kind === 'balance' ? 'Balance' : 'Credits'}</span>
+                                          <span className="w-[90px] shrink-0 text-right text-fg">{p.amount == null ? '—' : money(p.amount)}</span>
+                                          <span className="w-[210px] shrink-0 text-muted">
+                                            {p.kind === 'balance'
+                                              ? `balance after ${p.balance_after == null ? '—' : money(p.balance_after)}`
+                                              : `+${(p.credits ?? 0).toLocaleString()} credits · ${(p.balance_after ?? 0).toLocaleString()} after`}
+                                          </span>
+                                          <span className="min-w-0 flex-1 truncate text-muted" title={p.note ?? ''}>{p.note ?? ''}</span>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                              ) : null}
 
                               {pulses?.id === c.id ? (
                                 <div className="mt-4 border border-edge bg-ink font-mono text-xs">

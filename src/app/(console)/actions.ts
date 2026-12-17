@@ -259,6 +259,35 @@ export async function getPulseLog(clientId: string): Promise<PulseLine[] | null>
   }
 }
 
+export interface ClientPayment {
+  id: string;
+  at: string;
+  kind: 'balance' | 'credits';
+  amount: number | null;
+  credits: number | null;
+  balance_after: number | null;
+  note: string | null;
+}
+export interface ClientPayments {
+  balance_paid: number;
+  credits_paid: number;
+  credits_bought: number;
+  payments: ClientPayment[];
+}
+
+/** Every payment this client has made to us: balance deposits and credit packages, newest first. */
+export async function getClientPayments(clientId: string): Promise<ClientPayments | null> {
+  try {
+    const ctx = await operatorDb();
+    if (!ctx) return null;
+    const { data, error } = await ctx.db.rpc('dd_ops_client_payments', { p_client: clientId });
+    if (error) return null;
+    return (data as ClientPayments | null) ?? { balance_paid: 0, credits_paid: 0, credits_bought: 0, payments: [] };
+  } catch {
+    return null;
+  }
+}
+
 export async function setKeyWebhook(keyId: string, url: string): Promise<Result> {
   try {
     const ctx = await operatorDb();
