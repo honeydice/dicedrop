@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.90.0"
+VERSION = "0.91.0"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -1518,6 +1518,15 @@ def ip_gate_open(label, secrets, reason):
         if pin:
             base_user = base_user.replace("-type-", "-isp-" + pin + "-type-", 1)
             log("ip gate: pinned " + label + "'s proxy login to its home carrier (" + pin + ")")
+    # Home city first: an account that was widened to the whole state (because its city had no exits that day) asks
+    # for its home city again at the start of every session, so it does not hop between cities. If the city still has
+    # no exits, the fallback below widens it again for this session only.
+    if has_home and not re.search(r"-city-[^-]+", base_user) and re.search(r"-region-[^-]+", base_user):
+        want = str(ctx.get("target_location") or "").split(",")[0].strip().lower()
+        city = re.sub(r"[^a-z0-9]+", "_", want).strip("_") or ("los_angeles" if home_region == "california" else "")
+        if city:
+            base_user = re.sub(r"(-region-[^-]+)", lambda m: m.group(1) + "-city-" + city, base_user, count=1)
+            log("ip gate: asking for " + label + "'s home city first (" + city + ")")
     attempt_user = base_user
     d = {}
     # Warm-up is just browsing, so the gate is best-effort there: a couple of quick tries and then open anyway.
