@@ -29,7 +29,7 @@ export function Landing({ isOperator }: { isOperator: boolean }) {
 
       <header className="hero" id="top">
         <div className="wrap">
-          <span className="pill"><span className="dot" />Managed Orders Infrastructure</span>
+          <span className="pill"><span className="dot" />Order Fulfillment API</span>
 
           <div className="wordmark" aria-label="DiceDrop">
             <span className="lx">Dice</span>
@@ -39,33 +39,106 @@ export function Landing({ isOperator }: { isOperator: boolean }) {
             </span>
           </div>
 
-          <h1>Fulfillment automation for your store.</h1>
+          <h1>Send an order. We buy it, ship it, and track it.</h1>
           <p className="sub">
-            A sale comes in, and DiceDrop fulfills it &mdash; placed, tracked, and delivered to your
-            customer. No tabs, no copy-paste, no missed orders.
+            DiceDrop places retail orders on your behalf through one API call. Give us the item and the
+            address, and we handle checkout, payment, tracking, and proof of purchase, from order to doorstep.
           </p>
 
           <div className="cta-row">
             <WaitlistModal />
           </div>
-          <div className="micro">Join the waitlist &middot; We&rsquo;ll onboard your stores at launch</div>
+          <div className="micro">Now onboarding merchants in the US &middot; Amazon.com supported today</div>
 
           <div className="points">
             <div className="pt">
-              <div className="n">Orders fulfilled for you</div>
-              <p>Every sale is placed automatically within minutes &mdash; nothing to click, nothing to chase.</p>
+              <div className="n">No accounts to manage</div>
+              <p>Orders are placed through our managed purchasing accounts. No buyer accounts, card limits, or checkout flows on your side.</p>
             </div>
             <div className="pt">
-              <div className="n">Tracked to the doorstep</div>
-              <p>Live tracking syncs back to your store, with delivery proof archived on every order.</p>
+              <div className="n">Proof on every order</div>
+              <p>Order number, cost breakdown, and a confirmation screenshot are saved to every order, so you always see exactly what was bought.</p>
             </div>
             <div className="pt">
-              <div className="n">One simple connection</div>
-              <p>Link your store once and orders start flowing &mdash; the whole fulfillment step, handled.</p>
+              <div className="n">Tracking pushed back to you</div>
+              <p>Shipped and delivered updates arrive by webhook the moment they happen, ready to sync into your store or system.</p>
             </div>
           </div>
         </div>
       </header>
+
+      <section className="sec">
+        <div className="wrap">
+          <div className="eyebrow">How it works</div>
+          <h2>Three steps, fully automatic.</h2>
+          <div className="steps">
+            <div className="step"><span className="num">1</span><div className="n">Fund your balance</div><p>Load your DiceDrop wallet. Every order draws from it at cost, with a clear per-order fee.</p></div>
+            <div className="step"><span className="num">2</span><div className="n">Send the order</div><p>POST the item, quantity, and ship-to address. You get a DiceDrop order number back instantly.</p></div>
+            <div className="step"><span className="num">3</span><div className="n">We fulfill and report</div><p>After a 60-second window to cancel, we place the order and send status, tracking, and proof as it moves.</p></div>
+          </div>
+        </div>
+      </section>
+
+      <section className="sec alt">
+        <div className="wrap grid2">
+          <div>
+            <div className="eyebrow">Built for developers</div>
+            <h2>One endpoint. Signed webhooks.</h2>
+            <p className="body">
+              A simple REST API with duplicate-safe order creation and HMAC-signed webhooks for every status
+              change. Ready-made receiver code gets you connected in minutes.
+            </p>
+            <ul className="ticks">
+              <li>Duplicate-safe: the same order number is never bought twice</li>
+              <li>Cancel any order inside its 60-second window, or hold and retry later</li>
+              <li>Gift orders with your own note</li>
+              <li>Your live balance comes back on every reply and webhook</li>
+            </ul>
+          </div>
+          <pre className="code">{`POST /api/v1/orders
+Authorization: Bearer $DICEDROP_API_KEY
+
+{
+  "order_number": "ORDER-10482",
+  "asin": "B0XXXXXXXX",
+  "quantity": 1,
+  "ship_to": { "name": "Jane Buyer", "line1": "100 Example St",
+               "city": "Austin", "state": "TX",
+               "postal_code": "73301" },
+  "auto_order": true
+}
+
+→ 201 { "order": { "dicedrop_order_id": "DD-100042",
+                   "status": "pending" } }`}</pre>
+        </div>
+      </section>
+
+      <section className="sec">
+        <div className="wrap">
+          <div className="eyebrow">Who uses DiceDrop</div>
+          <h2>Anyone who needs orders placed at scale.</h2>
+          <div className="steps">
+            <div className="step"><div className="n">Online merchants</div><p>Fulfill customer orders from retail sources automatically, with tracking returned to your storefront.</p></div>
+            <div className="step"><div className="n">Apps and platforms</div><p>Add real-world purchasing to your product without building retailer integrations.</p></div>
+            <div className="step"><div className="n">Procurement teams</div><p>Route repeat purchases through one funded account with a full audit trail per order.</p></div>
+          </div>
+        </div>
+      </section>
+
+      <section className="sec alt">
+        <div className="wrap">
+          <div className="eyebrow">Questions</div>
+          <h2>Good to know.</h2>
+          <div className="faq">
+            <details><summary>Which retailers do you support?</summary><p>Amazon.com today, shipping to US addresses. More retailers are on the roadmap.</p></details>
+            <details><summary>How is pricing structured?</summary><p>You pay the item cost plus a flat per-order fee. No subscription and no monthly minimum. Full pricing is shared during onboarding.</p></details>
+            <details><summary>How do I fund my balance?</summary><p>You load your DiceDrop wallet ahead of orders. Your balance and what is waiting to be bought are visible in the dashboard and through the API at all times.</p></details>
+            <details><summary>What if an item can&rsquo;t be ordered?</summary><p>The order is not placed. You get the exact reason by webhook, and you can fix it and send it again under the same DiceDrop number.</p></details>
+            <details><summary>Do you handle returns?</summary><p>Yes. Return status is tracked on the order and reported back to you as it progresses.</p></details>
+          </div>
+          <div className="cta-row" style={{ marginTop: '2.4rem' }}><WaitlistModal /></div>
+        </div>
+      </section>
 
       <footer>
         <div className="wrap foot">
@@ -84,7 +157,7 @@ export function Landing({ isOperator }: { isOperator: boolean }) {
               <Link href="/login">Sign in</Link>
             )}
           </div>
-          <small>&copy; 2026 DiceDrop. All rights reserved.</small>
+          <small>&copy; 2026 DiceDrop, a service of World Source Market LLC &middot; contact@worldsourcemarket.com</small>
         </div>
       </footer>
     </div>
@@ -181,6 +254,27 @@ const CSS = `
 .ddhome .dd-err{color:#ff8182;font-size:.85rem;margin:.2rem 0 .8rem}
 .ddhome .dd-done{text-align:center;padding:1rem 0}
 .ddhome .dd-done .check{width:48px;height:48px;border-radius:50%;background:rgba(91,157,249,.15);color:var(--accent);display:flex;align-items:center;justify-content:center;font-size:1.6rem;margin:0 auto 1rem}
+
+.ddhome .sec{padding-block:clamp(3.5rem,9vh,6rem);border-top:1px solid var(--line)}
+.ddhome .sec.alt{background:linear-gradient(180deg,var(--ink2),var(--ink))}
+.ddhome .eyebrow{font-family:var(--mono);font-size:.72rem;letter-spacing:.18em;text-transform:uppercase;color:var(--accent)}
+.ddhome h2{font-family:var(--disp);font-weight:700;letter-spacing:-.02em;font-size:clamp(1.6rem,3.4vw,2.4rem);line-height:1.1;margin:.6rem 0 0}
+.ddhome .body{color:var(--muted);margin-top:1rem}
+.ddhome .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:2rem}
+.ddhome .step{border:1px solid var(--line);border-radius:16px;background:var(--panel);padding:1.5rem 1.4rem}
+.ddhome .step .num{display:inline-flex;width:28px;height:28px;border-radius:8px;align-items:center;justify-content:center;background:var(--accent-dim);color:var(--accent);font-family:var(--mono);font-weight:700;margin-bottom:.8rem}
+.ddhome .step .n{font-family:var(--disp);font-weight:600;font-size:1.06rem}
+.ddhome .step p{color:var(--muted);font-size:.92rem;margin:.5rem 0 0}
+.ddhome .grid2{display:grid;grid-template-columns:1fr 1fr;gap:2.4rem;align-items:center}
+.ddhome .ticks{list-style:none;padding:0;margin:1.2rem 0 0;display:grid;gap:.55rem}
+.ddhome .ticks li{padding-left:1.6rem;position:relative;color:var(--soft);font-size:.95rem}
+.ddhome .ticks li:before{content:"✓";position:absolute;left:0;color:var(--good);font-weight:700}
+.ddhome .code{font-family:var(--mono);font-size:.78rem;line-height:1.6;color:var(--soft);background:#070a0e;border:1px solid var(--line);border-radius:14px;padding:1.3rem;overflow-x:auto;margin:0}
+.ddhome .faq{margin-top:1.8rem;display:grid;gap:10px;max-width:760px}
+.ddhome .faq details{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:1rem 1.2rem}
+.ddhome .faq summary{cursor:pointer;font-family:var(--disp);font-weight:600}
+.ddhome .faq p{color:var(--muted);margin:.6rem 0 0;font-size:.94rem}
+@media(max-width:760px){.ddhome .steps{grid-template-columns:1fr}.ddhome .grid2{grid-template-columns:1fr}}
 
 @media(prefers-reduced-motion:reduce){
   .ddhome .wordmark .droplet{display:none}
