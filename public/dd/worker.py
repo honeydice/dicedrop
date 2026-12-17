@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.89.0"
+VERSION = "0.90.0"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -2121,6 +2121,11 @@ def balance_check_job(job):
         page.goto(GC_BALANCE_PAGE, wait_until="domcontentloaded", timeout=90000)
         pause(1.5, 3.0)
         bal = read_gc_balance(page)
+        if bal is None:
+            # A balance page that will not read is how a locked account first shows itself here: look for
+            # Amazon's "Account on hold" screen before calling it a plain failed read.
+            pause(2.0, 3.0)
+            account_lost_check(page)
         acts = read_gc_activity(page)
         return {"ok": bal is not None, "balance": bal, "activity": acts}
 
@@ -2235,7 +2240,7 @@ def account_lost_page(page):
     """True on Amazon's "Account on hold temporarily ... verify your identity with a photo of your government-issued
     ID" page. Amazon shows it in place of every page once it has locked the account."""
     try:
-        low = page_words(page, 900).lower()
+        low = page_words(page, 3000).lower()
     except Exception:
         return False
     return ("account on hold temporarily" in low
@@ -4967,6 +4972,19 @@ def check_order_look(page, order):
             return result
         # Nobody can see this order right now. That is never left as a quiet "Ordered": the picture of what Amazon shows
         # goes with the report, and DiceDrop turns the order into an error (at once for a just-placed order).
+        # First: an order that will not open is exactly what a locked account looks like. Amazon can land its
+        # "Account on hold" screen a moment after the page first loads, so the order's own page is opened once more
+        # and looked at again here, after it has had time to settle. A lost account stops the job and is reported as lost.
+        try:
+            pause(1.5, 2.5)
+            account_lost_check(page)
+            page.goto(ORDER_DETAILS + number, wait_until="domcontentloaded", timeout=90000)
+            pause(3.0, 4.0)
+            account_lost_check(page)
+        except Stop:
+            raise
+        except Exception as failure:
+            log("order " + number + ": second look for an account hold failed: " + str(failure)[:120])
         if human_check(page):
             log("order " + number + ": Amazon is asking this account to confirm a person is there")
             # Its own name, so it is never mistaken for Amazon's "Verify your account" hold.
@@ -4978,8 +4996,12 @@ def check_order_look(page, order):
                        error="Amazon shows its \"I am human\" box. Open the live browser and tick it.")
             return result
         log("order " + number + " could not be found on Amazon (not in Your Orders, and its own page did not open)")
+        try:
+            said = " · Amazon showed: " + page_words(page, 160)
+        except Exception:
+            said = ""
         result.update({"unseen": True, "fresh": bool(order.get("_tries")), "screenshot": picture(page, card_only=False),
-                       "verify_detail": "the order is not in Your Orders and its own page does not open"})
+                       "verify_detail": "the order is not in Your Orders and its own page does not open" + said})
         return result
 
     if kind == "hold":
