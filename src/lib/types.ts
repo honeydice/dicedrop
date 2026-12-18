@@ -203,6 +203,8 @@ export interface OpsAccount {
   cooldown_until: string | null;
   /** Set when the account is in a test group (shown as a B tag). */
   test_group?: string | null;
+  /** Which side of the gift-card A/B test the account is on: 'A' (normal limits) or 'B' ($50 cards). */
+  ab_group?: 'A' | 'B' | null;
   auto_tracking: boolean;
   order_scan: boolean;
   /** Warm-up: until this time the account only browses and gets no orders. */

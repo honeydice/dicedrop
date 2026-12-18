@@ -18,6 +18,17 @@ type LossStats = {
   lost: { label: string; orders: number; cancels: number; first_order: string | null; lost_at: string | null; days: number | null; written_off: number; reason: string }[];
 };
 
+// The A/B test on gift-card size, counted from the moment the groups were set.
+type GroupStats = {
+  started_at: string | null;
+  groups: { grp: 'A' | 'B'; accounts: number; lost: number; orders: number; shipped: number; cancels: number; loads: number; loaded: number; biggest: number; written_off: number }[];
+  before_loss: { label: string; grp: 'A' | 'B' | null; lost_at: string | null; orders_total: number; orders_24h: number; loads_24h: number; loaded_24h: number; biggest_24h: number | null; mins_load_to_last_order: number | null; longest_gap_h: number | null }[];
+};
+const GROUP_RULES: Record<'A' | 'B', string> = {
+  A: 'Group A · normal limits: cards up to $15 (Tier 1) or $25 (Tier 2), one order a day.',
+  B: 'Group B · one order a day, one card load a day, cards up to $50. Picked because one order a day on a day the account took a card ran 53 orders with 1 cancel and no bans.',
+};
+
 type Cat = 'active' | 'ordering_off' | 'warmup' | 'paused' | 'issue' | 'flagged';
 type Filter = 'all' | Cat;
 
@@ -233,6 +244,9 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
   const [statsOpen, setStatsOpen] = useState(false);
   // Loss tracking for that panel: how often an account is lost, how many orders it gets first, and the money lost.
   const { data: loss } = useLive<LossStats | null>('dd_ops_loss_stats', undefined, null, '', 120000);
+  const { data: groupStats } = useLive<GroupStats | null>('dd_ops_group_stats', undefined, null, '', 120000);
+  // Show only one side of the A/B test ('' shows every account).
+  const [abFilter, setAbFilter] = useState<'' | 'A' | 'B'>('');
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
   const [editId, setEditId] = useState('');
@@ -368,11 +382,12 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
       if ((a.stage ?? 'live') !== view) return false;
       if ((a.supplier || 'amazon') !== folder) return false;
       if (filter !== 'all' && statusCategory(a) !== filter) return false;
+      if (abFilter && a.ab_group !== abFilter) return false;
       return true;
     })
     .sort((x, y) => sortRank(x, Date.now()) - sortRank(y, Date.now()) || x.label.localeCompare(y.label));
 
-  const { shown, pager } = usePaged(rows, `${view}:${folder}:${filter}`, 50);
+  const { shown, pager } = usePaged(rows, `${view}:${folder}:${filter}:${abFilter}`, 50);
   const ordersToday = data.accounts.reduce((sum, a) => sum + Number(a.orders_today), 0);
   const capacity = data.accounts.filter((a) => a.status === 'active' || a.status === 'warming').reduce((sum, a) => sum + Number(a.daily_order_cap), 0);
 
@@ -592,6 +607,19 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
         <button type="button" className={btn} aria-expanded={allLogs !== null} onClick={() => (allLogs ? setAllLogs(null) : void loadAllLogs(''))}>
           {allLogs ? 'Hide activity log' : 'Activity log'}
         </button>
+        {(['A', 'B'] as const).map((g) => (
+          <button
+            key={g}
+            type="button"
+            aria-pressed={abFilter === g}
+            title={GROUP_RULES[g]}
+            onClick={() => setAbFilter((cur) => (cur === g ? '' : g))}
+            className={abFilter === g ? `${btn} !border-accent !text-accent` : btn}
+          >
+            Group {g}
+            <span className="ml-1.5 rounded-full bg-chip px-[7px] py-0.5 font-mono text-xs text-soft">{data.accounts.filter((a) => a.ab_group === g && (a.stage ?? 'live') === view).length}</span>
+          </button>
+        ))}
         {allLogs
           ? [
               ['', 'All'],
@@ -704,8 +732,14 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                     <span aria-hidden="true" className="w-3 shrink-0 font-mono text-[11px] text-muted">{isOpen ? '▾' : '▸'}</span>
                     <Dot color={TONE_COLOR[stat.tone]} />
                     <span className="shrink-0 font-mono text-[13px] font-medium text-fg">{a.label}</span>
-                    {a.test_group ? (
-                      <span className="shrink-0 border border-accent px-1 font-mono text-[10px] font-bold leading-4 text-accent" title={`Group B · ${a.test_group}`} aria-label={`Group B: ${a.test_group}`}>B</span>
+                    {a.ab_group ? (
+                      <span
+                        className={`shrink-0 border px-1 font-mono text-[10px] font-bold leading-4 ${a.ab_group === 'B' ? 'border-accent text-accent' : 'border-edge text-muted'}`}
+                        title={GROUP_RULES[a.ab_group]}
+                        aria-label={GROUP_RULES[a.ab_group]}
+                      >
+                        {a.ab_group}
+                      </span>
                     ) : null}
                     <span className="shrink-0 border border-edge px-1.5 py-px font-mono text-[10px] font-semibold text-muted">
                       {a.country === 'il' ? 'ISRAEL' : 'US'}
@@ -1378,6 +1412,72 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                     </div>
                   ))}
                 </div>
+                {groupStats && groupStats.groups.length ? (
+                  <div className="mt-4">
+                    <p className="m-0 mb-2 font-mono text-[11px] uppercase tracking-wide text-muted">
+                      A / B test · gift-card size{groupStats.started_at ? ` · since ${new Date(groupStats.started_at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : ''}
+                    </p>
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[640px] border-collapse font-mono text-[12px]">
+                        <thead>
+                          <tr className="text-left text-[10px] uppercase tracking-wide text-muted">
+                            {['Group', 'Accounts', 'Lost', 'Orders', 'Shipped', 'Amazon cancels', 'Problem rate', 'Cards loaded', 'Biggest card', 'Written off'].map((h) => (
+                              <th key={h} className="border-b border-line px-2 py-1.5 font-normal">{h}</th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {groupStats.groups.map((g) => (
+                            <tr key={g.grp} title={GROUP_RULES[g.grp]}>
+                              <td className="border-b border-line px-2 py-1.5 font-bold text-fg">{g.grp}</td>
+                              <td className="border-b border-line px-2 py-1.5 text-fg">{g.accounts}</td>
+                              <td className={`border-b border-line px-2 py-1.5 ${g.lost ? 'text-bad' : 'text-fg'}`}>{g.lost}{g.accounts ? ` · ${Math.round((100 * g.lost) / g.accounts)}%` : ''}</td>
+                              <td className="border-b border-line px-2 py-1.5 text-fg">{g.orders}</td>
+                              <td className="border-b border-line px-2 py-1.5 text-fg">{g.shipped}</td>
+                              <td className="border-b border-line px-2 py-1.5 text-fg">{g.cancels}</td>
+                              <td className="border-b border-line px-2 py-1.5 text-fg">{g.orders ? `${(Math.round((1000 * (g.cancels + g.lost)) / g.orders) / 10).toFixed(1)}%` : '—'}</td>
+                              <td className="border-b border-line px-2 py-1.5 text-fg">{g.loads} · {money(g.loaded)}</td>
+                              <td className="border-b border-line px-2 py-1.5 text-fg">{g.biggest ? money(g.biggest) : '—'}</td>
+                              <td className="border-b border-line px-2 py-1.5 text-fg">{money(g.written_off)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <p className="m-0 mt-1.5 font-mono text-[10px] text-muted">A: normal card limits. B: cards up to $50. Both: one order and one card load per account per day. Problem rate = (Amazon cancels + accounts lost) ÷ orders.</p>
+                  </div>
+                ) : null}
+                {groupStats && groupStats.before_loss.length ? (
+                  <div className="mt-4">
+                    <p className="m-0 mb-2 font-mono text-[11px] uppercase tracking-wide text-muted">what happened before each lost account · the 24 hours before Amazon locked it</p>
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[640px] border-collapse font-mono text-[12px]">
+                        <thead>
+                          <tr className="text-left text-[10px] uppercase tracking-wide text-muted">
+                            {['Account', 'Group', 'Lost', 'Orders in all', 'Orders in 24h', 'Cards in 24h', 'Biggest card', 'Card to last order', 'Longest time offline (3 days)'].map((h) => (
+                              <th key={h} className="border-b border-line px-2 py-1.5 font-normal">{h}</th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {groupStats.before_loss.map((l) => (
+                            <tr key={l.label}>
+                              <td className="border-b border-line px-2 py-1.5 font-bold text-fg">{l.label}</td>
+                              <td className="border-b border-line px-2 py-1.5 text-fg">{l.grp ?? 'before the test'}</td>
+                              <td className="border-b border-line px-2 py-1.5 text-fg">{l.lost_at ? new Date(l.lost_at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—'}</td>
+                              <td className="border-b border-line px-2 py-1.5 text-fg">{l.orders_total}</td>
+                              <td className="border-b border-line px-2 py-1.5 text-fg">{l.orders_24h}</td>
+                              <td className="border-b border-line px-2 py-1.5 text-fg">{l.loads_24h} · {money(l.loaded_24h)}</td>
+                              <td className="border-b border-line px-2 py-1.5 text-fg">{l.biggest_24h ? money(l.biggest_24h) : '—'}</td>
+                              <td className="border-b border-line px-2 py-1.5 text-fg">{l.mins_load_to_last_order == null ? '—' : l.mins_load_to_last_order < 90 ? `${l.mins_load_to_last_order} min` : `${Math.round(l.mins_load_to_last_order / 60)} h`}</td>
+                              <td className="border-b border-line px-2 py-1.5 text-fg">{l.longest_gap_h == null ? '—' : `${l.longest_gap_h} h`}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                ) : null}
                 {loss.lost.length ? (
                   <div className="mt-3 overflow-x-auto">
                     <table className="w-full min-w-[640px] border-collapse">
