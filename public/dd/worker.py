@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.92.0"
+VERSION = "0.93.0"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -1289,6 +1289,43 @@ def mlx_create_profile(name, spec):
     return new_id, name
 
 
+def proxy_data_left_gb():
+    """How much proxy data Multilogin says the account has left, in GB. None when it cannot be read."""
+    try:
+        request = urllib.request.Request("https://profile-proxy.multilogin.com/v1/user",
+            headers={"Accept": "application/json", "Authorization": "Bearer " + mlx_token(), "User-Agent": AGENT})
+        with urllib.request.urlopen(request, timeout=20) as response:
+            body = json.loads(response.read().decode(errors="replace") or "{}")
+        traffic = body.get("traffic")
+        if traffic is None and isinstance(body.get("data"), dict):
+            traffic = body["data"].get("traffic")
+        return round(float(traffic) / 1e9, 2) if traffic is not None else None
+    except Exception:
+        return None
+
+
+def proxy_fail_reason(proxy, username, home_carrier, home_region):
+    """Says in plain words WHY no IP could be read for an account, instead of a bare "couldn't read the proxy":
+    out of data, no exits for this carrier / city, or the proxy not answering at all. Checks nothing on Amazon."""
+    left = proxy_data_left_gb()
+    if left is not None and left < 0.1:
+        return "NO PROXY DATA · the Multilogin proxy plan is used up (" + str(left) + " GB left). Add data; nothing can open until then."
+    data_note = (" Data is fine (" + str(left) + " GB left).") if left is not None else ""
+    where = (home_region or "this state").title()
+    who = (home_carrier or "").title()
+    try:
+        plain = dict(proxy)
+        plain["username"] = rotate_sid(re.sub(r"-isp-[^-]+", "", re.sub(r"-city-[^-]+", "", username)))
+        proxy_exit_ip(plain)
+        other_ok = True
+    except BaseException:
+        other_ok = False
+    if other_ok:
+        return ("NO " + (who.upper() + " " if who else "") + "EXITS · the proxy has no " + (who + " " if who else "") + "mobile IPs to give in " + where
+                + " right now (other carriers connect)." + data_note + " Not opened; will retry, and new orders go to other accounts.")
+    return "PROXY NOT ANSWERING · the proxy refused every connection, for any carrier." + data_note + " Not opened; will retry."
+
+
 def run_proxy_diag(profile_name):
     """Read-only look at why a profile's proxy refuses to connect. Changes nothing on the profile.
     Tries the saved proxy login against two sites, asks Multilogin for a brand-new proxy login and tries that too,
@@ -1554,6 +1591,7 @@ def ip_gate_open(label, secrets, reason):
     last_proxy_err = None
     read_any = False
     read_fails = 0
+    wrong_seen = set()
     for attempt in range(2 if is_warm else 10):
         test_proxy = dict(proxy)
         test_proxy["username"] = attempt_user
@@ -1619,6 +1657,9 @@ def ip_gate_open(label, secrets, reason):
             cc = (d.get("carrier") or "").strip().lower()
             cr = (d.get("region") or "").strip().lower()
             matches = (not home_carrier or cc == home_carrier) and (not home_region or cr == home_region)
+            if passed and not matches:
+                # A clean IP on the wrong carrier or state: remembered so the reason can say what the proxy offered.
+                wrong_seen.add(((d.get("carrier") or "another carrier") + (" in " + d.get("region") if d.get("region") and cr != home_region else "")).strip())
         if passed and matches:
             d["tried"] = attempt + 1
             if attempt_user != current_user:
@@ -1641,7 +1682,15 @@ def ip_gate_open(label, secrets, reason):
     if not read_any and last_proxy_err is not None:
         # Every attempt failed to even read the IP — a transient proxy/session problem, not a dirty IP.
         # Surface it as retryable rather than flagging the account for help.
-        return False, "Couldn't read the proxy's IP after 10 tries; will retry. (" + last_proxy_err + ")"
+        try:
+            return False, proxy_fail_reason(proxy, base_user, home_carrier, home_region) + " (" + last_proxy_err + ")"
+        except Exception:
+            return False, "Couldn't read the proxy's IP after 10 tries; will retry. (" + last_proxy_err + ")"
+    if has_home and wrong_seen:
+        # The proxy answered with clean IPs, just never on this account's carrier. That is the proxy's pool, not a
+        # problem with the account, so it is not flagged for help: it waits and tries again.
+        return False, ("NO " + home_carrier.upper() + " EXITS · the proxy only offered " + ", ".join(sorted(wrong_seen))[:120] + "; this account needs "
+                       + home_carrier.title() + " in " + (home_region or "its state").title() + ". Not opened; will retry, and new orders go to other accounts.")
     try:
         call("/api/worker/v1/ip-gate", {"op": "result", "account": label, "result": {"tried": 10, "pass": False, "last": d}, "outcome": "help"})
     except Exception:
