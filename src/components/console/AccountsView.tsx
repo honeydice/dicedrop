@@ -704,6 +704,9 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                     <span aria-hidden="true" className="w-3 shrink-0 font-mono text-[11px] text-muted">{isOpen ? '▾' : '▸'}</span>
                     <Dot color={TONE_COLOR[stat.tone]} />
                     <span className="shrink-0 font-mono text-[13px] font-medium text-fg">{a.label}</span>
+                    {a.test_group ? (
+                      <span className="shrink-0 border border-accent px-1 font-mono text-[10px] font-bold leading-4 text-accent" title={`Group B · ${a.test_group}`} aria-label={`Group B: ${a.test_group}`}>B</span>
+                    ) : null}
                     <span className="shrink-0 border border-edge px-1.5 py-px font-mono text-[10px] font-semibold text-muted">
                       {a.country === 'il' ? 'ISRAEL' : 'US'}
                     </span>

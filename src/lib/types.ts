@@ -201,6 +201,8 @@ export interface OpsAccount {
   open_orders: number;
   /** Resting until this time after an order (random 45–60 min); not pickable while in the future. */
   cooldown_until: string | null;
+  /** Set when the account is in a test group (shown as a B tag). */
+  test_group?: string | null;
   auto_tracking: boolean;
   order_scan: boolean;
   /** Warm-up: until this time the account only browses and gets no orders. */
