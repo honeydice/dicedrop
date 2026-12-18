@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.91.0"
+VERSION = "0.92.0"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -1344,6 +1344,20 @@ def run_proxy_diag(profile_name):
                 out["variants"][vname] = "failed: " + str(failure)[:80]
     except BaseException as failure:
         out["variants_error"] = str(failure)[:160]
+    # Which carrier names the proxy accepts for a mobile exit in this state (to find the right pin for each carrier).
+    try:
+        plain = re.sub(r"-isp-[^-]+", "", re.sub(r"-city-[^-]+", "", str(proxy.get("username") or "")))
+        out["carrier_names"] = {}
+        if "-type-" in plain:
+            for cand in ("verizon", "verizon_wireless", "verizon_business", "cellco_partnership", "verizon_g_home", "t_mobile_usa", "at_t", "att", "at_t_mobility"):
+                trial = dict(proxy)
+                trial["username"] = rotate_sid(plain.replace("-type-", "-isp-" + cand + "-type-", 1))
+                try:
+                    out["carrier_names"][cand] = "ok " + str(proxy_exit_ip(trial))
+                except BaseException as failure:
+                    out["carrier_names"][cand] = "failed: " + str(failure)[:60]
+    except BaseException as failure:
+        out["carrier_names_error"] = str(failure)[:160]
     # A brand-new proxy login straight from Multilogin.
     for body in ({"country": "us", "sessionType": "sticky", "protocol": "socks5"},
                  {"country": "us", "sessionType": "sticky", "protocol": "socks5", "IPTTL": 3600, "count": 1}):
@@ -1511,10 +1525,15 @@ def ip_gate_open(label, secrets, reason):
     base_user = current_user
     if not has_home and ctx.get("target_location"):
         base_user = _apply_target(base_user, ctx.get("target_location"))
+    # A saved login pinned to a carrier name that has no mobile exits is cleaned up before the first try.
+    if "-isp-verizon_g_home" in base_user:
+        base_user = base_user.replace("-isp-verizon_g_home", "")
     # Carrier pin: an account with a known home carrier asks the proxy for that carrier by name. Without the pin a
     # state-wide mobile login hands back whichever carrier it likes, and the home-carrier check then fails every try.
     if has_home and not re.search(r"-isp-[^-]+", base_user) and "-type-" in base_user:
-        pin = "t_mobile_usa" if ("t-mobile" in home_carrier or "tmobile" in home_carrier) else ("verizon_g_home" if "verizon" in home_carrier else "")
+        # Only a carrier name known to have mobile exits is pinned. "verizon_g_home" has none (every try is refused), so
+        # Verizon accounts are left unpinned and matched by the carrier check below instead.
+        pin = "t_mobile_usa" if ("t-mobile" in home_carrier or "tmobile" in home_carrier) else ""
         if pin:
             base_user = base_user.replace("-type-", "-isp-" + pin + "-type-", 1)
             log("ip gate: pinned " + label + "'s proxy login to its home carrier (" + pin + ")")
@@ -1558,7 +1577,7 @@ def ip_gate_open(label, secrets, reason):
             if read_fails == 2 and re.search(r"-city-[^-]+", base_user):
                 base_user = re.sub(r"-city-[^-]+", "", base_user)
                 log("ip gate: no exits for " + label + "'s city; trying the same login state-wide")
-            elif read_fails == 4 and not has_home and re.search(r"-isp-[^-]+", base_user):
+            elif read_fails == 4 and re.search(r"-isp-[^-]+", base_user):
                 base_user = re.sub(r"-isp-[^-]+", "", base_user)
                 log("ip gate: still no exits for " + label + "; trying state-wide without the carrier pin (carrier is still checked)")
             attempt_user = rotate_sid(base_user)
