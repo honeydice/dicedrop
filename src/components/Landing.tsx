@@ -2,6 +2,9 @@ import Link from 'next/link';
 import { WaitlistModal } from '@/components/WaitlistModal';
 
 /** Public coming-soon homepage at '/'. Operators see a Dashboard button back to the console. */
+/** dd_access_hidden: the early-access application stays hidden until the owner says to show it. Flip to true to bring both buttons back. */
+const SHOW_ACCESS = false;
+
 export function Landing({ isOperator }: { isOperator: boolean }) {
   return (
     <div className="ddhome">
@@ -29,7 +32,7 @@ export function Landing({ isOperator }: { isOperator: boolean }) {
 
       <header className="hero" id="top">
         <div className="wrap">
-          <span className="pill"><span className="dot" />Order Fulfillment API</span>
+          <span className="pill"><span className="dot" />Purchasing API</span>
 
           <div className="wordmark" aria-label="DiceDrop">
             <span className="lx">Dice</span>
@@ -39,29 +42,31 @@ export function Landing({ isOperator }: { isOperator: boolean }) {
             </span>
           </div>
 
-          <h1>Send an order. We buy it, ship it, and track it.</h1>
+          <h1>Business purchasing through one API.</h1>
           <p className="sub">
-            DiceDrop places retail orders on your behalf through one API call. Give us the item and the
-            address, and we handle checkout, payment, tracking, and proof of purchase, from order to doorstep.
+            DiceDrop places retail purchase orders for your business. Send the item and the delivery
+            address, and we handle checkout, payment, tracking, and a full record of every purchase.
           </p>
 
-          <div className="cta-row">
-            <WaitlistModal />
-          </div>
-          <div className="micro">Now onboarding merchants in the US &middot; Amazon.com supported today</div>
+          {SHOW_ACCESS ? (
+            <div className="cta-row">
+              <WaitlistModal />
+            </div>
+          ) : null}
+          <div className="micro">Private beta &middot; US delivery addresses &middot; contact@worldsourcemarket.com</div>
 
           <div className="points">
             <div className="pt">
-              <div className="n">No accounts to manage</div>
-              <p>Orders are placed through our managed purchasing accounts. No buyer accounts, card limits, or checkout flows on your side.</p>
+              <div className="n">We handle the purchasing</div>
+              <p>Our team and systems place each order for you, from checkout to payment. You send the order and we do the buying.</p>
             </div>
             <div className="pt">
-              <div className="n">Proof on every order</div>
-              <p>Order number, cost breakdown, and a confirmation screenshot are saved to every order, so you always see exactly what was bought.</p>
+              <div className="n">A record on every order</div>
+              <p>Order number, itemized cost with tax, and the order confirmation are saved to every order, so your books match what was bought.</p>
             </div>
             <div className="pt">
-              <div className="n">Tracking pushed back to you</div>
-              <p>Shipped and delivered updates arrive by webhook the moment they happen, ready to sync into your store or system.</p>
+              <div className="n">Delivery updates sent to you</div>
+              <p>Shipped and delivered updates arrive by webhook as they happen, ready to sync into your own system.</p>
             </div>
           </div>
         </div>
@@ -70,11 +75,11 @@ export function Landing({ isOperator }: { isOperator: boolean }) {
       <section className="sec">
         <div className="wrap">
           <div className="eyebrow">How it works</div>
-          <h2>Three steps, fully automatic.</h2>
+          <h2>Three steps.</h2>
           <div className="steps">
             <div className="step"><span className="num">1</span><div className="n">Fund your balance</div><p>Load your DiceDrop wallet. Every order draws from it at cost, with a clear per-order fee.</p></div>
-            <div className="step"><span className="num">2</span><div className="n">Send the order</div><p>POST the item, quantity, and ship-to address. You get a DiceDrop order number back instantly.</p></div>
-            <div className="step"><span className="num">3</span><div className="n">We fulfill and report</div><p>After a 60-second window to cancel, we place the order and send status, tracking, and proof as it moves.</p></div>
+            <div className="step"><span className="num">2</span><div className="n">Send the order</div><p>POST the item, quantity, and delivery address. You get a DiceDrop order number back instantly.</p></div>
+            <div className="step"><span className="num">3</span><div className="n">We purchase and report</div><p>After a 60-second window to cancel, we place the order and send status, tracking, and the purchase record as it moves.</p></div>
           </div>
         </div>
       </section>
@@ -91,7 +96,7 @@ export function Landing({ isOperator }: { isOperator: boolean }) {
             <ul className="ticks">
               <li>Duplicate-safe: the same order number is never bought twice</li>
               <li>Cancel any order inside its 60-second window, or hold and retry later</li>
-              <li>Gift orders with your own note</li>
+              <li>Itemized cost and tax recorded on every order</li>
               <li>Your live balance comes back on every reply and webhook</li>
             </ul>
           </div>
@@ -100,9 +105,9 @@ Authorization: Bearer $DICEDROP_API_KEY
 
 {
   "order_number": "ORDER-10482",
-  "asin": "B0XXXXXXXX",
+  "buy_url": "https://www.amazon.com/dp/B0XXXXXXXX",
   "quantity": 1,
-  "ship_to": { "name": "Jane Buyer", "line1": "100 Example St",
+  "ship_to": { "name": "Jane Carter", "line1": "100 Example St",
                "city": "Austin", "state": "TX",
                "postal_code": "73301" },
   "auto_order": true
@@ -116,11 +121,11 @@ Authorization: Bearer $DICEDROP_API_KEY
       <section className="sec">
         <div className="wrap">
           <div className="eyebrow">Who uses DiceDrop</div>
-          <h2>Anyone who needs orders placed at scale.</h2>
+          <h2>Businesses that buy often.</h2>
           <div className="steps">
-            <div className="step"><div className="n">Online merchants</div><p>Fulfill customer orders from retail sources automatically, with tracking returned to your storefront.</p></div>
-            <div className="step"><div className="n">Apps and platforms</div><p>Add real-world purchasing to your product without building retailer integrations.</p></div>
             <div className="step"><div className="n">Procurement teams</div><p>Route repeat purchases through one funded account with a full audit trail per order.</p></div>
+            <div className="step"><div className="n">E-commerce operations</div><p>Buy stock and supplies as orders come in, with cost and tracking recorded on each one.</p></div>
+            <div className="step"><div className="n">Apps and platforms</div><p>Add purchasing to your product through one API, with a record returned on every order.</p></div>
           </div>
         </div>
       </section>
@@ -130,13 +135,13 @@ Authorization: Bearer $DICEDROP_API_KEY
           <div className="eyebrow">Questions</div>
           <h2>Good to know.</h2>
           <div className="faq">
-            <details><summary>Which retailers do you support?</summary><p>Amazon.com today, shipping to US addresses. More retailers are on the roadmap.</p></details>
+            <details><summary>Which retailers do you support?</summary><p>Amazon.com today, delivering to US addresses. More retailers are planned. DiceDrop is an independent service and is not affiliated with Amazon.</p></details>
             <details><summary>How is pricing structured?</summary><p>You pay the item cost plus a flat per-order fee. No subscription and no monthly minimum. Full pricing is shared during onboarding.</p></details>
             <details><summary>How do I fund my balance?</summary><p>You load your DiceDrop wallet ahead of orders. Your balance and what is waiting to be bought are visible in the dashboard and through the API at all times.</p></details>
             <details><summary>What if an item can&rsquo;t be ordered?</summary><p>The order is not placed. You get the exact reason by webhook, and you can fix it and send it again under the same DiceDrop number.</p></details>
             <details><summary>Do you handle returns?</summary><p>Yes. Return status is tracked on the order and reported back to you as it progresses.</p></details>
           </div>
-          <div className="cta-row" style={{ marginTop: '2.4rem' }}><WaitlistModal /></div>
+          {SHOW_ACCESS ? <div className="cta-row" style={{ marginTop: '2.4rem' }}><WaitlistModal /></div> : null}
         </div>
       </section>
 
