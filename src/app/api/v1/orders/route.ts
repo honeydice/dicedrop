@@ -134,10 +134,11 @@ export async function POST(req: Request) {
       const reason = str(data.reason) ?? 'rejected';
       const message =
         reason === 'account_paused' ? 'This account is paused. Contact us to resume ordering.'
+          : reason === 'over_limit' ? 'This order is $20 or more in item cost. DiceDrop takes orders under $20; send this one through another supplier.'
           : reason === 'insufficient_credits' ? 'Insufficient ordering credits. Add credits to place orders.'
             : 'Insufficient wallet funds for this order. Add funds to place orders.';
       // The reply carries the balance and credits, so the client can show why it was turned away.
-      return NextResponse.json({ error: { code: reason, message }, account: data.account ?? null }, { status: reason === 'account_paused' ? 403 : 402 });
+      return NextResponse.json({ error: { code: reason, message }, account: data.account ?? null }, { status: reason === 'account_paused' ? 403 : reason === 'over_limit' ? 422 : 402 });
     }
 
     const duplicate = Boolean(data?.duplicate);
