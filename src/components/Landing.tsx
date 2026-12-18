@@ -20,7 +20,6 @@ export function Landing({ isOperator }: { isOperator: boolean }) {
           <div className="nav-right">
             {isOperator ? (
               <>
-                <Link className="btn-link" href="/docs">Docs</Link>
                 <Link className="btn btn-ghost" href="/dashboard">Dashboard &rarr;</Link>
               </>
             ) : (
@@ -78,47 +77,13 @@ export function Landing({ isOperator }: { isOperator: boolean }) {
           <h2>Three steps.</h2>
           <div className="steps">
             <div className="step"><span className="num">1</span><div className="n">Fund your balance</div><p>Load your DiceDrop wallet. Every order draws from it at cost, with a clear per-order fee.</p></div>
-            <div className="step"><span className="num">2</span><div className="n">Send the order</div><p>POST the item, quantity, and delivery address. You get a DiceDrop order number back instantly.</p></div>
+            <div className="step"><span className="num">2</span><div className="n">Send the order</div><p>Send the item, quantity, and delivery address. You get a DiceDrop order number back instantly.</p></div>
             <div className="step"><span className="num">3</span><div className="n">We purchase and report</div><p>After a 60-second window to cancel, we place the order and send status, tracking, and the purchase record as it moves.</p></div>
           </div>
         </div>
       </section>
 
       <section className="sec alt">
-        <div className="wrap grid2">
-          <div>
-            <div className="eyebrow">Built for developers</div>
-            <h2>One endpoint. Signed webhooks.</h2>
-            <p className="body">
-              A simple REST API with duplicate-safe order creation and HMAC-signed webhooks for every status
-              change. Ready-made receiver code gets you connected in minutes.
-            </p>
-            <ul className="ticks">
-              <li>Duplicate-safe: the same order number is never bought twice</li>
-              <li>Cancel any order inside its 60-second window, or hold and retry later</li>
-              <li>Itemized cost and tax recorded on every order</li>
-              <li>Your live balance comes back on every reply and webhook</li>
-            </ul>
-          </div>
-          <pre className="code">{`POST /api/v1/orders
-Authorization: Bearer $DICEDROP_API_KEY
-
-{
-  "order_number": "ORDER-10482",
-  "buy_url": "https://www.amazon.com/dp/B0XXXXXXXX",
-  "quantity": 1,
-  "ship_to": { "name": "Jane Carter", "line1": "100 Example St",
-               "city": "Austin", "state": "TX",
-               "postal_code": "73301" },
-  "auto_order": true
-}
-
-→ 201 { "order": { "dicedrop_order_id": "DD-100042",
-                   "status": "pending" } }`}</pre>
-        </div>
-      </section>
-
-      <section className="sec">
         <div className="wrap">
           <div className="eyebrow">Who uses DiceDrop</div>
           <h2>Businesses that buy often.</h2>
@@ -130,7 +95,7 @@ Authorization: Bearer $DICEDROP_API_KEY
         </div>
       </section>
 
-      <section className="sec alt">
+      <section className="sec">
         <div className="wrap">
           <div className="eyebrow">Questions</div>
           <h2>Good to know.</h2>
@@ -155,7 +120,6 @@ Authorization: Bearer $DICEDROP_API_KEY
           <div className="links">
             {isOperator ? (
               <>
-                <Link href="/docs">Docs</Link>
                 <Link href="/dashboard">Dashboard</Link>
               </>
             ) : (
