@@ -733,6 +733,14 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                     <span aria-hidden="true" className="w-3 shrink-0 font-mono text-[11px] text-muted">{isOpen ? '▾' : '▸'}</span>
                     <Dot color={TONE_COLOR[stat.tone]} />
                     <span className="shrink-0 font-mono text-[13px] font-medium text-fg">{a.label}</span>
+                    {a.current_order ? (
+                      <span
+                        className="shrink-0 border border-accent bg-accent/10 px-1.5 font-mono text-[10px] font-bold leading-4 text-accent"
+                        title={`Placing order ${a.current_order} right now${a.activity ? ` · ${a.activity}` : ''}`}
+                      >
+                        <span className="dd-working">ordering</span>
+                      </span>
+                    ) : null}
                     {a.risk_until && new Date(a.risk_until).getTime() > Date.now() ? (
                       <span
                         className="shrink-0 border border-[#d97706] bg-[#d97706]/10 px-1.5 font-mono text-[10px] font-bold leading-4 text-[#d97706]"
