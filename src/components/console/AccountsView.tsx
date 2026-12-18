@@ -22,7 +22,8 @@ type LossStats = {
 type GroupStats = {
   started_at: string | null;
   groups: { grp: 'A' | 'B'; accounts: number; lost: number; orders: number; shipped: number; cancels: number; loads: number; loaded: number; biggest: number; written_off: number }[];
-  before_loss: { label: string; grp: 'A' | 'B' | null; lost_at: string | null; orders_total: number; orders_24h: number; loads_24h: number; loaded_24h: number; biggest_24h: number | null; mins_load_to_last_order: number | null; longest_gap_h: number | null }[];
+  before_loss: { label: string; grp: 'A' | 'B' | null; lost_at: string | null; orders_total: number; orders_24h: number; loads_24h: number; loaded_24h: number; biggest_24h: number | null; mins_load_to_last_order: number | null; longest_gap_h: number | null; ips_72h?: number; cities_72h?: string | null; carriers_72h?: string | null; accounts_sharing_ip?: number }[];
+  daily?: { day: string; grp: 'A' | 'B'; orders: number; cancels: number; accounts_lost: number }[];
 };
 const GROUP_RULES: Record<'A' | 'B', string> = {
   A: 'Group A · normal limits: cards up to $15 (Tier 1) or $25 (Tier 2), one order a day.',
@@ -1445,6 +1446,30 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                       </table>
                     </div>
                     <p className="m-0 mt-1.5 font-mono text-[10px] text-muted">A: normal card limits. B: cards up to $50. Both: one order and one card load per account per day. Problem rate = (Amazon cancels + accounts lost) ÷ orders.</p>
+                    {groupStats.daily && groupStats.daily.length ? (
+                      <div className="mt-2 overflow-x-auto">
+                        <table className="w-full min-w-[420px] border-collapse font-mono text-[12px]">
+                          <thead>
+                            <tr className="text-left text-[10px] uppercase tracking-wide text-muted">
+                              {['Day', 'Group', 'Orders', 'Amazon cancels', 'Accounts lost'].map((h) => (
+                                <th key={h} className="border-b border-line px-2 py-1.5 font-normal">{h}</th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {groupStats.daily.map((d) => (
+                              <tr key={`${d.day}${d.grp}`}>
+                                <td className="border-b border-line px-2 py-1.5 text-fg">{d.day}</td>
+                                <td className="border-b border-line px-2 py-1.5 font-bold text-fg">{d.grp}</td>
+                                <td className="border-b border-line px-2 py-1.5 text-fg">{d.orders}</td>
+                                <td className="border-b border-line px-2 py-1.5 text-fg">{d.cancels}</td>
+                                <td className={`border-b border-line px-2 py-1.5 ${d.accounts_lost ? 'text-bad' : 'text-fg'}`}>{d.accounts_lost}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : null}
                   </div>
                 ) : null}
                 {groupStats && groupStats.before_loss.length ? (
@@ -1454,7 +1479,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                       <table className="w-full min-w-[640px] border-collapse font-mono text-[12px]">
                         <thead>
                           <tr className="text-left text-[10px] uppercase tracking-wide text-muted">
-                            {['Account', 'Group', 'Lost', 'Orders in all', 'Orders in 24h', 'Cards in 24h', 'Biggest card', 'Card to last order', 'Longest time offline (3 days)'].map((h) => (
+                            {['Account', 'Group', 'Lost', 'Orders in all', 'Orders in 24h', 'Cards in 24h', 'Biggest card', 'Card to last order', 'Longest time offline (3 days)', 'IPs used (3 days)', 'IP cities', 'IP carriers', 'Other accounts on the same IPs'].map((h) => (
                               <th key={h} className="border-b border-line px-2 py-1.5 font-normal">{h}</th>
                             ))}
                           </tr>
@@ -1471,6 +1496,10 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                               <td className="border-b border-line px-2 py-1.5 text-fg">{l.biggest_24h ? money(l.biggest_24h) : '—'}</td>
                               <td className="border-b border-line px-2 py-1.5 text-fg">{l.mins_load_to_last_order == null ? '—' : l.mins_load_to_last_order < 90 ? `${l.mins_load_to_last_order} min` : `${Math.round(l.mins_load_to_last_order / 60)} h`}</td>
                               <td className="border-b border-line px-2 py-1.5 text-fg">{l.longest_gap_h == null ? '—' : `${l.longest_gap_h} h`}</td>
+                              <td className="border-b border-line px-2 py-1.5 text-fg">{l.ips_72h ? l.ips_72h : '—'}</td>
+                              <td className={`border-b border-line px-2 py-1.5 ${(l.cities_72h ?? '').includes('→') ? 'text-bad' : 'text-fg'}`}>{l.cities_72h || 'not recorded'}</td>
+                              <td className={`border-b border-line px-2 py-1.5 ${(l.carriers_72h ?? '').includes('→') ? 'text-bad' : 'text-fg'}`}>{l.carriers_72h || 'not recorded'}</td>
+                              <td className="border-b border-line px-2 py-1.5 text-fg">{l.ips_72h ? (l.accounts_sharing_ip ?? 0) : '—'}</td>
                             </tr>
                           ))}
                         </tbody>
