@@ -733,6 +733,14 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                     <span aria-hidden="true" className="w-3 shrink-0 font-mono text-[11px] text-muted">{isOpen ? '▾' : '▸'}</span>
                     <Dot color={TONE_COLOR[stat.tone]} />
                     <span className="shrink-0 font-mono text-[13px] font-medium text-fg">{a.label}</span>
+                    {a.risk_until && new Date(a.risk_until).getTime() > Date.now() ? (
+                      <span
+                        className="shrink-0 border border-[#d97706] bg-[#d97706]/10 px-1.5 font-mono text-[10px] font-bold leading-4 text-[#d97706]"
+                        title={`${a.risk_reason ?? 'Came back on a new city after a day or more away.'} No orders until ${new Date(a.risk_until).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.`}
+                      >
+                        risk · new city
+                      </span>
+                    ) : null}
                     {a.ab_group ? (
                       <span
                         className={`shrink-0 border px-1 font-mono text-[10px] font-bold leading-4 ${a.ab_group === 'B' ? 'border-accent text-accent' : 'border-edge text-muted'}`}
