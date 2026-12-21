@@ -208,6 +208,8 @@ export interface OpsAccount {
   /** Set when the account came back after a day or more away on a different city: it rests until this time. */
   risk_until?: string | null;
   risk_reason?: string | null;
+  drain_only?: boolean | null;
+  drain_reason?: string | null;
   auto_tracking: boolean;
   order_scan: boolean;
   /** Warm-up: until this time the account only browses and gets no orders. */

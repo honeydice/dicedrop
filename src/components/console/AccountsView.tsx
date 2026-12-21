@@ -746,7 +746,15 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                         className="shrink-0 border border-[#d97706] bg-[#d97706]/10 px-1.5 font-mono text-[10px] font-bold leading-4 text-[#d97706]"
                         title={`${a.risk_reason ?? 'Came back on a new city after a day or more away.'} No orders until ${new Date(a.risk_until).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.`}
                       >
-                        risk · new city
+                        {(a.risk_reason ?? '').startsWith('carrier switch') ? 'risk · carrier switch' : 'risk · new city'}
+                      </span>
+                    ) : null}
+                    {a.drain_only ? (
+                      <span
+                        className="shrink-0 border border-[#b45309] bg-[#b45309]/10 px-1.5 font-mono text-[10px] font-bold leading-4 text-[#b45309]"
+                        title={`${a.drain_reason ?? 'Amazon cancelled an order right after it was placed.'} This account gets no more gift cards. It only takes orders its own balance covers, until it is empty.`}
+                      >
+                        drain only
                       </span>
                     ) : null}
                     {a.ab_group ? (
