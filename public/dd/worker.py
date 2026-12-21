@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.93.0"
+VERSION = "0.94.0"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -2008,6 +2008,68 @@ def sign_in_job(label):
 
 GC_REDEEM_PAGE = "https://www.amazon.com/gc/redeem"
 # One URL that shows the balance + "Amazon Balance Activity" table on BOTH account UI styles.
+# 0.94.0 — after an order is placed, take the buyer's address back out of the account's address book, so
+# addresses do not pile up on the account. Removing a saved address does not change an order already placed.
+# Only the address this order shipped to is touched, and never the account's default address. Any trouble
+# here is logged and skipped: it can never change the order.
+ADDRESS_BOOK = "https://www.amazon.com/a/addresses"
+
+
+def remove_saved_address(page, ship):
+    name = str((ship or {}).get("name") or "").strip()
+    zip5 = str((ship or {}).get("postal_code") or "").strip()[:5]
+    if not name or not zip5:
+        return "skipped · no name or ZIP on the order"
+    page.goto(ADDRESS_BOOK, wait_until="domcontentloaded", timeout=60000)
+    pause(1.5, 2.5)
+    account_lost_check(page)
+    removed = 0
+    for _ in range(3):  # the same buyer can be saved more than once after retries
+        cards = page.locator("div[id^='ya-myab-display-address-block'], div.address-column, div.normal-desktop-address-tile")
+        target = None
+        for index in range(min(cards.count(), 60)):
+            card = cards.nth(index)
+            try:
+                if not card.is_visible():
+                    continue
+                words = " ".join((card.inner_text(timeout=2000) or "").split())
+            except Exception:
+                continue
+            if name.lower() not in words.lower() or zip5 not in words:
+                continue
+            if "default" in words.lower():
+                continue  # never the account's own default address
+            target = card
+            break
+        if target is None:
+            break
+        link = target.locator("a[id^='ya-myab-address-delete-btn'], a:has-text('Remove'), span:has-text('Remove') >> xpath=ancestor-or-self::a[1]").first
+        if link.count() == 0:
+            break
+        link.click(timeout=6000)
+        pause(0.8, 1.6)
+        confirmed = False
+        for selector in ["[id^='deleteAddressModal'][id$='submit-btn'] input", "[id^='deleteAddressModal'][id$='submit-btn']",
+                         ".a-popover:visible input[type='submit']", ".a-popover:visible button:has-text('Yes')", ".a-popover:visible span:has-text('Yes') >> xpath=ancestor::*[self::span or self::button][1]"]:
+            try:
+                button = page.locator(selector)
+                for k in range(min(button.count(), 8)):
+                    if button.nth(k).is_visible():
+                        button.nth(k).click(timeout=6000)
+                        confirmed = True
+                        break
+            except Exception:
+                pass
+            if confirmed:
+                break
+        if not confirmed:
+            break
+        removed += 1
+        settle(page)
+        pause(1.0, 2.0)
+    return ("removed " + str(removed) + " saved address" + ("es" if removed != 1 else "")) if removed else "not found in the address book"
+
+
 GC_BALANCE_PAGE = "https://www.amazon.com/gp/css/gc/balance?ref_=ya_d_c_gc"
 
 
@@ -7165,6 +7227,19 @@ def cart_only_job(job):
                     raise
                 except Exception as failure:
                     log("balance after the order could not be read: " + str(failure)[:160])
+                # 0.94.0 — last of all: take the buyer's address back out of the address book.
+                try:
+                    stage[0] = "removing the buyer's address from the address book"
+                    outcome = remove_saved_address(page, ship)
+                    log("address book on " + label + ": " + outcome)
+                    try:
+                        call("/api/worker/v1/orders/" + str(job.get("id")) + "/check", {"step": "address book: " + outcome}, timeout=20)
+                    except Exception:
+                        pass
+                except Stop:
+                    raise
+                except Exception as failure:
+                    log("address book on " + label + " could not be cleaned: " + str(failure)[:160])
             return totals
 
         real = job.get("run_kind") == "place_order"
