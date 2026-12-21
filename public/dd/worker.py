@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "0.94.0"
+VERSION = "0.95.0"
 DD_URL = os.environ.get("DD_URL", "https://dicedrop.vercel.app").rstrip("/")
 TOKEN = os.environ.get("DD_BOX_TOKEN", "")
 KAMELEO = os.environ.get("KAMELEO_URL", "http://127.0.0.1:5050").rstrip("/")
@@ -2068,6 +2068,79 @@ def remove_saved_address(page, ship):
         settle(page)
         pause(1.0, 2.0)
     return ("removed " + str(removed) + " saved address" + ("es" if removed != 1 else "")) if removed else "not found in the address book"
+
+
+# 0.95.0 — the sweep: clears buyer addresses already sitting in an account's address book (left by earlier orders
+# and by checkouts that failed after the address was added). It runs at the end of a routine order check, at most
+# a few removals per visit so it reads like a person tidying up, and once an account's book is clean it is not
+# opened again that day. The default address is never removed, and neither is the last address left.
+ADDRESS_SWEEP_DIR = os.path.join(os.path.expanduser("~"), ".dd_address_sweep")
+
+
+def sweep_address_book(page, label, limit=4):
+    today = time.strftime("%Y-%m-%d")
+    marker = os.path.join(ADDRESS_SWEEP_DIR, re.sub(r"[^A-Za-z0-9_-]", "_", label or "account"))
+    try:
+        if open(marker).read().strip() == today:
+            return "already clean today"
+    except Exception:
+        pass
+    page.goto(ADDRESS_BOOK, wait_until="domcontentloaded", timeout=60000)
+    pause(1.5, 2.5)
+    account_lost_check(page)
+    selector = "div[id^='ya-myab-display-address-block'], div.address-column, div.normal-desktop-address-tile"
+    removed = 0
+    clean = False
+    while removed < limit:
+        cards = page.locator(selector)
+        shown = []
+        for index in range(min(cards.count(), 80)):
+            card = cards.nth(index)
+            try:
+                if card.is_visible():
+                    words = " ".join((card.inner_text(timeout=2000) or "").split())
+                    if re.search(r"\b\d{5}\b", words):  # a real address tile, not the "Add address" tile
+                        shown.append((card, words))
+            except Exception:
+                continue
+        extra = [(card, words) for card, words in shown if "default" not in words.lower()]
+        if len(shown) < 2 or not extra or not any("default" in words.lower() for _, words in shown):
+            # nothing to clear, or no default to anchor on: leave the book exactly as it is
+            clean = len(shown) < 2 or not extra
+            break
+        target = extra[-1][0]
+        link = target.locator("a[id^='ya-myab-address-delete-btn'], a:has-text('Remove')").first
+        if link.count() == 0:
+            break
+        link.click(timeout=6000)
+        pause(0.8, 1.6)
+        confirmed = False
+        for confirm in ["[id^='deleteAddressModal'][id$='submit-btn'] input", "[id^='deleteAddressModal'][id$='submit-btn']",
+                        ".a-popover:visible input[type='submit']", ".a-popover:visible button:has-text('Yes')"]:
+            try:
+                button = page.locator(confirm)
+                for k in range(min(button.count(), 8)):
+                    if button.nth(k).is_visible():
+                        button.nth(k).click(timeout=6000)
+                        confirmed = True
+                        break
+            except Exception:
+                pass
+            if confirmed:
+                break
+        if not confirmed:
+            break
+        removed += 1
+        settle(page)
+        pause(1.5, 3.0)
+    if clean:
+        try:
+            os.makedirs(ADDRESS_SWEEP_DIR, exist_ok=True)
+            with open(marker, "w") as handle:
+                handle.write(today)
+        except Exception:
+            pass
+    return ("removed " + str(removed) + " old address" + ("es" if removed != 1 else "") + ("" if clean else " · more next visit")) if removed else ("clean" if clean else "left as is")
 
 
 GC_BALANCE_PAGE = "https://www.amazon.com/gp/css/gc/balance?ref_=ya_d_c_gc"
@@ -5366,6 +5439,14 @@ def tracking_job(job):
                     except Exception:
                         pass
                 pause(2.0, 4.0)
+            # 0.95.0 — tidy the address book before closing (a few old buyer addresses per visit).
+            try:
+                stage[0] = "tidying the address book"
+                log("address book sweep on " + label + ": " + sweep_address_book(page, label))
+            except Stop:
+                raise
+            except Exception as failure:
+                log("address book sweep on " + label + " skipped: " + str(failure)[:160])
             step("session finished · closed the browser")
             return changes
 
