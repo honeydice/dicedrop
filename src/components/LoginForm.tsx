@@ -33,7 +33,7 @@ export function LoginForm() {
     }
   };
 
-  const field = 'mt-1.5 h-11 w-full rounded-[10px] border border-edge bg-raised px-3.5 text-sm text-fg';
+  const field = 'mt-1.5 h-11 w-full rounded-ctl border border-edge bg-raised px-3 text-[13px] text-fg';
 
   return (
     <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center px-6 py-12">
@@ -63,11 +63,11 @@ export function LoginForm() {
           />
         </div>
         {message ? (
-          <div role="status" className="rounded-lg border border-edge bg-raised px-3.5 py-2.5 text-[13px] text-soft">
+          <div role="status" className="rounded-ctl border border-edge bg-raised px-3.5 py-2.5 text-[13px] text-soft">
             {message}
           </div>
         ) : null}
-        <button type="submit" disabled={busy} className="h-11 w-full rounded-[10px] bg-accent text-sm font-semibold text-onaccent disabled:opacity-60">
+        <button type="submit" disabled={busy} className="h-11 w-full rounded-ctl border border-accent bg-accent text-[13px] font-semibold text-onaccent disabled:opacity-50">
           {busy ? 'One moment' : 'Sign in'}
         </button>
       </form>

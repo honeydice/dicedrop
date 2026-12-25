@@ -4,7 +4,7 @@ import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from '
 import { clearHold, createBrowsers, setAllWarmup, removeAccount, setOrdering, setAccountEngine, setAccountStage, setIpGate, setAccountIpGate, setIpTarget, requestIpCheck, getAccountPassword, getAccountEmailPassword, setAccountPassword, setAccountEmailPassword, getAllAccountLogs, type AllAccessLine, getAccountOrderSteps, type AccountOrderSteps, redeemCardTest, requestSignin, setWarmup, updateAccount, setPrimeActive, checkAccountBalance, clearReview, type AccountPatch, type Result } from '@/app/(console)/actions';
 import { cardLabel, money, timeAgo } from '@/lib/format';
 import type { OpsAccount, OpsAccounts, OpsDataUsage } from '@/lib/types';
-import { AccessHead, Badge, btn as laneBtn, btnAccent as laneBtnAccent, btnSq as btn, btnAccentSq as btnAccent, CHIP, type ChipTone, Dot, ErrorNote, fieldSq as field, sessionLabel, statusChipClasses, TONE } from './ui';
+import { AccessHead, Badge, btn as laneBtn, btnAccent as laneBtnAccent, btnSq as btn, btnAccentSq as btnAccent, CHIP, type ChipTone, Dot, ErrorNote, fieldSq as field, sessionLabel, statusChipClasses, TONE, btnIcon, btnIconLg, btnText, tabBtn } from './ui';
 import { usePaged } from './Pager';
 import { useLive, useNow } from './useLive';
 import { AccountModal } from './AccountModal';
@@ -473,11 +473,11 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
       ) : null}
 
       {showBrowser ? (
-        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 p-4 sm:p-10" onMouseDown={(e) => e.target === e.currentTarget && setShowBrowser(false)}>
-          <div role="dialog" aria-modal="true" aria-label="Add browsers" className="w-full max-w-2xl overflow-hidden rounded-2xl border border-line bg-panel">
-            <div className="flex items-center justify-between gap-3 border-b border-line bg-raised px-5 py-3">
+        <div className="dd-veil fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 p-4 sm:p-10" onMouseDown={(e) => e.target === e.currentTarget && setShowBrowser(false)}>
+          <div role="dialog" aria-modal="true" aria-label="Add browsers" className="w-full max-w-2xl overflow-hidden border border-line bg-panel">
+            <div className="flex items-center justify-between gap-3 border-b border-line bg-raised px-4 py-3">
               <div className="font-mono text-[13px] text-fg">Add browsers</div>
-              <button type="button" className="min-h-[44px] bg-transparent px-2 font-mono text-[13px] text-muted hover:text-fg" onClick={() => setShowBrowser(false)}>close</button>
+              <button type="button" className={btnText} onClick={() => setShowBrowser(false)}>close</button>
             </div>
             <div className="p-5">
               <div className="flex flex-wrap items-end gap-3">
@@ -526,7 +526,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
       ) : null}
 
 
-      <div role="tablist" aria-label="Account lane" className="mb-5 flex gap-2">
+      <div role="tablist" aria-label="Account lane" className="mb-4 flex gap-2">
         {([['live', 'Active accounts', liveCount], ['warmup', 'Warm up', warmupCount], ['banned', 'Banned / suspended', bannedCount], ['archived', 'Trash', archivedCount]] as [typeof view, string, number][]).map(([v, label, n]) => (
           <button
             key={v}
@@ -543,7 +543,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
       </div>
 
       {view === 'warmup' && dataUsage ? (
-        <div className="mb-5 border border-line bg-panel p-4">
+        <div className="mb-4 border border-line bg-panel p-4">
           <div className="mb-3 font-mono text-xs text-muted">proxy data used</div>
           <div className="grid grid-cols-3 gap-3 font-mono">
             <div>
@@ -595,11 +595,11 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
             role="tab"
             aria-selected={filter === f}
             onClick={() => setFilter(f)}
-            className="-mb-px inline-flex min-h-[44px] shrink-0 items-center gap-2 border-b-2 bg-transparent px-3 text-sm font-medium sm:px-3.5"
+            className={tabBtn}
             style={{ borderBottomColor: filter === f ? 'rgb(var(--accent))' : 'transparent', color: filter === f ? 'rgb(var(--strong))' : 'rgb(var(--muted))' }}
           >
             {({ all: 'All', active: 'Active', ordering_off: 'Ordering Off', warmup: 'Warm-Up', paused: 'Paused', issue: 'Issue', flagged: 'Flagged' } as Record<Filter, string>)[f]}
-            <span className="rounded-full bg-chip px-[7px] py-0.5 font-mono text-xs text-soft">{counts[f]}</span>
+            <span className="inline-flex min-w-[22px] items-center justify-center rounded-full bg-chip px-1.5 py-0.5 font-mono text-[11px] leading-none text-soft">{counts[f]}</span>
           </button>
         ))}
       </div>
@@ -650,7 +650,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
           ) : (
             allLogs.lines.map((l, i) => (
               <div key={l.at + i} className="flex flex-wrap items-start gap-x-3 gap-y-0.5 border-b border-divider px-3 py-1.5 last:border-b-0">
-                <span className="mt-[5px] h-2 w-2 shrink-0 rounded-full" style={{ background: l.ok ? '#4ade80' : '#dc2626' }} />
+                <span className="mt-[5px] h-2 w-2 shrink-0 rounded-full" style={{ background: l.ok ? 'rgb(var(--good))' : 'var(--st-issue-fg)' }} />
                 <span className="w-[150px] shrink-0 text-muted">
                   {new Date(l.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' })}
                 </span>
@@ -686,7 +686,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                 type="button"
                 aria-expanded={isFolderOpen}
                 onClick={() => setFolder(isFolderOpen ? '' : s)}
-                className="flex min-h-[44px] w-full items-center gap-3 bg-transparent px-5 text-left hover:bg-raised/60"
+                className="flex min-h-[44px] w-full items-center gap-3 bg-transparent px-4 text-left hover:bg-raised/60"
               >
                 <span aria-hidden="true" className="w-3 font-mono text-[13px] text-muted">
                   {isFolderOpen ? '▾' : '▸'}
@@ -774,7 +774,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                       if (d === null) return null;
                       return (
                         <span
-                          className="hidden shrink-0 rounded px-1.5 py-px font-mono text-[10px] font-semibold lg:inline"
+                          className="hidden shrink-0 rounded-ctl px-1.5 py-px font-mono text-[10px] font-semibold lg:inline"
                           style={{ background: 'rgba(52,211,153,0.14)', color: 'rgb(52,211,153)' }}
                           title={a.warmup_started_at ? `Warming since ${new Date(a.warmup_started_at).toLocaleDateString()}` : undefined}
                         >
@@ -784,7 +784,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                     })()}
                     {a.non_prime ? (
                       <span
-                        className="shrink-0 rounded px-1.5 py-px font-mono text-[10px] font-semibold"
+                        className="shrink-0 rounded-ctl px-1.5 py-px font-mono text-[10px] font-semibold"
                         style={{ background: 'rgba(250,204,21,0.14)', color: 'rgb(250,204,21)' }}
                         title="Non-Prime account — only orders with a base cost of $35+ are sent to it"
                       >
@@ -859,7 +859,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                         onClick={() => void copyCode(a)}
                         aria-label={`Copy the two-step code for ${a.label}`}
                         title="Click to copy"
-                        className="relative h-8 w-[92px] shrink-0 overflow-hidden whitespace-nowrap border border-edge bg-raised px-2 text-center font-mono text-[13px] tracking-[0.06em] text-fg hover:border-accent"
+                        className="relative h-8 w-[92px] shrink-0 overflow-hidden whitespace-nowrap rounded-ctl border border-edge bg-raised px-2 text-center font-mono text-[13px] tracking-[0.06em] text-fg hover:border-accent"
                       >
                         {copied === a.id ? 'copied' : a.totp_code ? `${a.totp_code.slice(0, 3)} ${a.totp_code.slice(3)}` : '--- ---'}
                         <span
@@ -877,7 +877,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                         title="Refresh"
                         disabled={syncing}
                         onClick={() => void syncNow()}
-                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center border border-edge bg-raised text-[13px] text-muted hover:text-fg disabled:opacity-40"
+                        className={btnIcon}
                       >
                         <span aria-hidden="true" className={syncing ? 'animate-spin' : ''}>
                           ↻
@@ -885,7 +885,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                       </button>
                     </>
                   ) : (
-                    <button type="button" className="h-8 border border-edge bg-raised px-2.5 font-mono text-xs text-muted hover:text-fg" onClick={(e) => { e.stopPropagation(); setEditId(a.id); }}>
+                    <button type="button" className={btn} onClick={(e) => { e.stopPropagation(); setEditId(a.id); }}>
                       add code key
                     </button>
                   )}
@@ -1257,7 +1257,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                           type="button"
                           aria-label="Lower the daily limit by one"
                           disabled={busy || Number(a.daily_order_cap) <= 1}
-                          className="inline-flex h-9 w-9 items-center justify-center border border-edge bg-raised font-mono text-[16px] text-fg disabled:opacity-40"
+                          className={btnIconLg}
                           onClick={() => void patch(a.id, { daily_order_cap: Number(a.daily_order_cap) - 1 })}
                         >
                           −
@@ -1267,7 +1267,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                           type="button"
                           aria-label="Raise the daily limit by one"
                           disabled={busy}
-                          className="inline-flex h-9 w-9 items-center justify-center border border-edge bg-raised font-mono text-[16px] text-fg disabled:opacity-40"
+                          className={btnIconLg}
                           onClick={() => void patch(a.id, { daily_order_cap: Number(a.daily_order_cap) + 1 })}
                         >
                           +
@@ -1281,7 +1281,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                           type="button"
                           aria-label="Lower the open-orders limit by one"
                           disabled={busy || a.max_pending_orders == null}
-                          className="inline-flex h-9 w-9 items-center justify-center border border-edge bg-raised font-mono text-[16px] text-fg disabled:opacity-40"
+                          className={btnIconLg}
                           onClick={() => void patch(a.id, { max_pending_orders: Number(a.max_pending_orders) <= 1 ? null : Number(a.max_pending_orders) - 1 })}
                         >
                           −
@@ -1291,7 +1291,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
                           type="button"
                           aria-label="Raise the open-orders limit by one"
                           disabled={busy}
-                          className="inline-flex h-9 w-9 items-center justify-center border border-edge bg-raised font-mono text-[16px] text-fg disabled:opacity-40"
+                          className={btnIconLg}
                           onClick={() => void patch(a.id, { max_pending_orders: a.max_pending_orders == null ? 1 : Number(a.max_pending_orders) + 1 })}
                         >
                           +
@@ -1369,7 +1369,7 @@ export function AccountsView({ initial, initialError, dataUsage }: { initial: Op
         })}
         {rows.length === 0 ? (
           <tr>
-            <td colSpan={9} className="px-5 py-12 text-center font-mono text-[13px] text-muted">
+            <td colSpan={9} className="px-4 py-12 text-center font-mono text-[13px] text-muted">
               {data.accounts.length === 0 ? 'no accounts yet. add your first one with Add account.' : 'no accounts in this view.'}
             </td>
           </tr>

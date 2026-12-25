@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, type ReactNode } from 'react';
+import { btnSq } from './ui';
 
 export const PAGE_SIZE = 20;
 
@@ -12,12 +13,12 @@ export function usePaged<T>(items: T[], resetKey = '', pageSize: number = PAGE_S
   const current = Math.min(page, pages);
   const start = (current - 1) * pageSize;
   const shown = items.slice(start, start + pageSize);
-  const btn = 'inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-edge bg-raised px-3 font-mono text-[13px] text-fg disabled:opacity-40';
+  const btn = `${btnSq} min-w-[32px]`;
 
   const pager =
     items.length > pageSize ? (
-      <nav aria-label="Pages" className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-raised px-5 py-3">
-        <span className="font-mono text-[13px] text-muted">
+      <nav aria-label="Pages" className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-raised px-3.5 py-2">
+        <span className="font-mono text-[12px] text-muted">
           {start + 1}-{start + shown.length} of {items.length}
         </span>
         <span className="flex flex-wrap items-center gap-1.5">
@@ -28,7 +29,7 @@ export function usePaged<T>(items: T[], resetKey = '', pageSize: number = PAGE_S
             .filter((n) => n === 1 || n === pages || Math.abs(n - current) <= 2)
             .map((n, i, list) => (
               <span key={n} className="flex items-center gap-1.5">
-                {i > 0 && n - list[i - 1] > 1 ? <span className="px-1 font-mono text-[13px] text-muted">…</span> : null}
+                {i > 0 && n - list[i - 1] > 1 ? <span className="px-1 font-mono text-[12px] text-muted">…</span> : null}
                 <button
                   type="button"
                   aria-current={n === current ? 'page' : undefined}

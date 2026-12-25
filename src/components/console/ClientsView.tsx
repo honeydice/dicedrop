@@ -112,7 +112,7 @@ const { order } = await res.json();   // order.id, order.status
       <ErrorNote message={error} />
 
       <form
-        className="mb-5 flex flex-wrap items-end gap-3"
+        className="mb-4 flex flex-wrap items-end gap-3"
         onSubmit={async (e) => {
           e.preventDefault();
           const result = await run(() => createClientRecord(newName));
@@ -149,7 +149,7 @@ const { order } = await res.json();   // order.id, order.status
             <tbody>
               {data.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="border-b border-line px-5 py-12 text-center font-mono text-[13px] text-muted">
+                  <td colSpan={9} className="border-b border-line px-4 py-12 text-center font-mono text-[13px] text-muted">
                     no clients yet. add one above, then open it to create its API key.
                   </td>
                 </tr>
@@ -173,7 +173,7 @@ const { order } = await res.json();   // order.id, order.status
                               {c.orders_total} orders · last {c.last_order_at && now ? timeAgo(c.last_order_at, now) : 'never'}
                             </span>
                             {c.auto_order ? (
-                              <span className="shrink-0 rounded px-1.5 py-px font-mono text-[10px] font-semibold" style={{ background: 'rgba(52,211,153,0.14)', color: 'rgb(52,211,153)' }} title="Orders from this client are bought automatically after a short delay.">
+                              <span className="shrink-0 rounded-ctl px-1.5 py-px font-mono text-[10px] font-semibold" style={{ background: 'rgba(52,211,153,0.14)', color: 'rgb(52,211,153)' }} title="Orders from this client are bought automatically after a short delay.">
                                 Auto-order
                               </span>
                             ) : null}
@@ -306,7 +306,7 @@ const { order } = await res.json();   // order.id, order.status
                                     {avail <= 0 ? ' · orders blocked' : ''}
                                   </span>
                                 </div>
-                                <div className="flex flex-wrap items-end gap-5 px-4 py-3">
+                                <div className="flex flex-wrap items-end gap-4 px-4 py-3">
                                   <form
                                     className="flex items-end gap-2"
                                     onSubmit={async (e) => {
@@ -541,13 +541,13 @@ const { order } = await res.json();   // order.id, order.status
                                   ) : (
                                     pulses.lines.map((p) => (
                                       <div key={p.id} className="flex items-center gap-3 border-b border-divider px-4 py-1.5 last:border-b-0">
-                                        <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: p.status === 'sent' ? '#4ade80' : p.status === 'failed' ? '#dc2626' : '#fde047' }} />
+                                        <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: p.status === 'sent' ? 'rgb(var(--good))' : p.status === 'failed' ? '#dc2626' : '#fde047' }} />
                                         <span className="w-[150px] shrink-0 text-muted">
                                           {new Date(p.created_at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' })}
                                         </span>
                                         <span className="w-[170px] shrink-0 truncate text-fg">{p.event}</span>
                                         <span className="w-[90px] shrink-0 truncate text-accent">{p.dd_number ?? ''}</span>
-                                        <span className="min-w-0 flex-1 truncate" style={{ color: p.status === 'failed' ? '#ef4444' : undefined }}>
+                                        <span className="min-w-0 flex-1 truncate" style={{ color: p.status === 'failed' ? 'rgb(var(--bad))' : undefined }}>
                                           {p.status === 'sent' ? `delivered · ${p.response_code}` : p.status === 'failed' ? `gave up · ${p.last_error ?? ''}` : p.attempts > 0 ? `retrying · ${p.last_error ?? ''}` : 'sending'}
                                         </span>
                                         {p.status !== 'sent' ? (
@@ -581,8 +581,8 @@ const { order } = await res.json();   // order.id, order.status
         </div>
       </Card>
 
-      <details className="mt-5 rounded-2xl border border-line bg-panel">
-        <summary className="min-h-[44px] cursor-pointer px-5 py-3 font-mono text-[13px] text-muted">how a client connects</summary>
+      <details className="mt-5 border border-line bg-panel">
+        <summary className="min-h-[44px] cursor-pointer px-4 py-3 font-mono text-[13px] text-muted">how a client connects</summary>
         <pre className="overflow-x-auto border-t border-line bg-ink p-4 font-mono text-xs leading-relaxed text-soft">{snippet}</pre>
       </details>
     </>

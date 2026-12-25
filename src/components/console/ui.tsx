@@ -1,29 +1,55 @@
 import type { ReactNode } from 'react';
 
-export const btn =
-  'inline-flex min-h-[44px] items-center justify-center rounded-lg border border-edge bg-raised px-4 text-[13px] font-medium text-fg disabled:cursor-not-allowed disabled:opacity-40';
-export const btnAccent =
-  'inline-flex min-h-[44px] items-center justify-center rounded-lg bg-accent px-5 text-[13px] font-semibold text-onaccent disabled:opacity-60';
-export const btnDanger =
-  'inline-flex min-h-[44px] items-center justify-center rounded-lg border border-dangerline bg-raised px-4 text-[13px] font-medium text-bad disabled:cursor-not-allowed disabled:opacity-40';
-export const field = 'h-11 w-full rounded-[10px] border border-edge bg-raised px-3.5 text-sm text-fg';
-// Square, flat Access-style buttons (match the datasheet detail actions).
-export const btnSq =
-  'inline-flex min-h-[32px] items-center justify-center border border-edge bg-raised px-3 font-mono text-[12px] text-soft hover:text-fg disabled:cursor-not-allowed disabled:opacity-40';
-export const btnAccentSq =
-  'inline-flex min-h-[32px] items-center justify-center border border-accent bg-accent px-3.5 font-mono text-[12px] font-semibold text-onaccent disabled:opacity-60';
-export const btnDangerSq =
-  'inline-flex min-h-[32px] items-center justify-center border border-dangerline bg-raised px-3 font-mono text-[12px] text-bad hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40';
+// ---------------------------------------------------------------------------------------------
+// Controls. Two sizes, one look: the regular size for forms and windows, the compact size for
+// toolbars and rows. Hover, press, focus and the transition all come from globals.css, so every
+// button in the app behaves the same whether or not it uses one of these.
+//   regular: 44px tall on phones (a comfortable tap), 40px from tablets up
+//   compact: 32px tall
+// ---------------------------------------------------------------------------------------------
+const CTL = 'inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-ctl border leading-none disabled:cursor-not-allowed';
+const REG = 'min-h-[44px] px-4 text-[13px] md:min-h-[40px]';
+const CMP = 'min-h-[32px] px-3 font-mono text-[12px]';
+const NEUTRAL = 'border-edge bg-raised hover:border-muted/60 hover:bg-chip disabled:opacity-40';
+const ACCENT = 'border-accent bg-accent font-semibold text-onaccent disabled:opacity-50';
+const DANGER = 'border-dangerline bg-raised text-bad hover:bg-dangerbg disabled:opacity-40';
+
+export const btn = `${CTL} ${REG} ${NEUTRAL} font-medium text-fg`;
+export const btnAccent = `${CTL} ${REG} ${ACCENT} md:px-5`;
+export const btnDanger = `${CTL} ${REG} ${DANGER} font-medium`;
+export const field = 'h-11 w-full rounded-ctl border border-edge bg-ink px-3 text-[13px] text-fg md:h-10';
+// Compact buttons for toolbars and datasheet rows.
+export const btnSq = `${CTL} ${CMP} ${NEUTRAL} text-soft hover:text-fg`;
+export const btnAccentSq = `${CTL} ${CMP} ${ACCENT} md:px-3.5`;
+export const btnDangerSq = `${CTL} ${CMP} ${DANGER}`;
+// The smallest button: actions that sit inside a table row.
+export const btnRow = `${CTL} min-h-[26px] px-2 font-mono text-[11px] ${NEUTRAL} text-soft hover:text-fg`;
+export const btnRowDanger = `${CTL} min-h-[26px] px-2 font-mono text-[11px] ${DANGER}`;
+// An outlined accent button: the same weight as a neutral one, but it fills with the accent on hover.
+export const btnOutlineSq = `${CTL} ${CMP} border-accent bg-raised text-accent hover:bg-accent hover:text-onaccent disabled:opacity-40`;
+// Square icon buttons (arrows, plus and minus).
+export const btnIcon = `${CTL} h-8 w-8 ${NEUTRAL} text-[13px] text-muted hover:text-fg`;
+export const btnIconLg = `${CTL} h-9 w-9 ${NEUTRAL} font-mono text-[16px] text-fg`;
+// The tiny buttons that sit beside a value inside a cell.
+export const btnMicroBase = `${CTL} min-h-[22px] px-2 font-mono text-[10px] ${NEUTRAL}`;
+export const btnMicro = `${btnMicroBase} text-muted hover:text-fg`;
+export const btnMicroAccent = `${CTL} min-h-[22px] px-2 font-mono text-[10px] ${ACCENT}`;
+export const btnMicroDanger = `${CTL} min-h-[22px] px-2 font-mono text-[10px] ${DANGER}`;
+// A tab in a tab row. The underline and text color come from the screen, since they follow the selected tab.
+export const tabBtn = '-mb-px inline-flex min-h-[44px] shrink-0 items-center gap-2 border-b-2 bg-transparent px-3 text-[13px] font-medium sm:px-3.5 md:min-h-[40px]';
+export const btnTextDanger = 'inline-flex min-h-[32px] items-center rounded-ctl bg-transparent px-2 font-mono text-[12px] text-bad hover:underline disabled:opacity-40';
+// A plain text button (close, cancel) with no box around it.
+export const btnText = 'inline-flex min-h-[32px] items-center rounded-ctl bg-transparent px-2 font-mono text-[12px] text-muted hover:text-fg';
 export const label = 'mb-1.5 block text-[13px] font-medium text-soft';
-export const th = 'px-3 py-2 text-left text-xs font-medium uppercase tracking-wider text-muted';
-export const td = 'px-3 py-2.5 align-middle';
+export const th = 'px-3.5 py-2 text-left text-[11px] font-bold uppercase tracking-wider text-muted';
+export const td = 'px-3.5 py-2.5 align-middle';
 // Square, sunken field for Access-style header bars.
-export const fieldSq = 'h-8 w-full border border-edge bg-ink px-2.5 text-[12px] text-fg';
+export const fieldSq = 'h-8 w-full rounded-ctl border border-edge bg-ink px-2.5 text-[12px] text-fg';
 
 export type HeadStat = { label: string; value: string; hint?: string; tone?: 'good' | 'bad' | 'warn' | 'accent' };
 
 // Universal status chip (the Funding card style): square, bordered, tinted bg, bold uppercase.
-export const CHIP = 'inline-block border px-2 py-0.5 font-mono text-[10px] font-bold uppercase';
+export const CHIP = 'inline-block whitespace-nowrap border px-2 py-0.5 font-mono text-[10px] font-bold uppercase leading-[14px]';
 export type ChipTone = 'good' | 'warn' | 'bad' | 'accent' | 'muted' | 'violet' | 'pink';
 export function statusChipClasses(tone: ChipTone): string {
   switch (tone) {
@@ -94,8 +120,8 @@ export function AccessHead({
   children?: ReactNode;
 }) {
   return (
-    <div className="mb-5 border border-line bg-panel">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-edge bg-raised px-3 py-2 sm:gap-3">
+    <div className="mb-4 border border-line bg-panel">
+      <div className="flex min-h-[44px] flex-wrap items-center justify-between gap-2 border-b border-edge bg-raised px-4 py-2 sm:gap-3">
         <div className="flex items-baseline gap-2.5">
           <h1 className="font-display text-[20px] font-bold leading-none tracking-tight text-fg sm:text-[22px]">{title}</h1>
           {meta ? <span className="font-mono text-[11px] text-muted">{meta}</span> : null}
@@ -107,7 +133,7 @@ export function AccessHead({
           const color =
             st.tone === 'good' ? 'text-good' : st.tone === 'bad' ? 'text-bad' : st.tone === 'warn' ? 'text-warn' : st.tone === 'accent' ? 'text-accent' : '';
           return (
-            <div key={st.label} className="bg-panel px-3.5 py-3">
+            <div key={st.label} className="bg-panel px-4 py-3">
               <div className="text-[11px] font-bold uppercase tracking-wider text-muted">{st.label}</div>
               <div className={`mt-1 font-display text-[22px] font-semibold leading-none tracking-tight ${color}`}>{st.value}</div>
               {st.hint ? <div className="mt-1 text-[11px] text-muted">{st.hint}</div> : null}
@@ -123,7 +149,7 @@ export function PageHead({ title, hint, children }: { title: string; hint?: stri
   return (
     <div className="mb-4 flex flex-wrap items-end justify-between gap-3 sm:mb-5 sm:gap-4">
       <div>
-        <h1 className="font-display text-[24px] font-semibold tracking-tight sm:text-[28px]">{title}</h1>
+        <h1 className="font-display text-[22px] font-bold leading-none tracking-tight sm:text-[24px]">{title}</h1>
         {hint ? <p className="mt-1 text-[13px] text-muted">{hint}</p> : null}
       </div>
       {children}
@@ -133,10 +159,10 @@ export function PageHead({ title, hint, children }: { title: string; hint?: stri
 
 export function Card({ title, right, children }: { title?: string; right?: ReactNode; children: ReactNode }) {
   return (
-    <section className="overflow-hidden rounded-2xl border border-line bg-panel">
+    <section className="overflow-hidden border border-line bg-panel">
       {title ? (
-        <div className="flex items-center justify-between gap-3 border-b border-line bg-raised px-4 py-2.5 sm:px-5 sm:py-3">
-          <div className="font-mono text-[13px] text-muted">{title}</div>
+        <div className="flex min-h-[40px] items-center justify-between gap-3 border-b border-edge bg-raised px-4 py-2">
+          <div className="min-w-0 truncate font-mono text-[12px] text-muted">{title}</div>
           {right}
         </div>
       ) : null}
@@ -149,10 +175,10 @@ export function Tile({ label: l, value, hint, tone }: { label: string; value: st
   const color =
     tone === 'good' ? 'text-good' : tone === 'bad' ? 'text-bad' : tone === 'warn' ? 'text-warn' : tone === 'accent' ? 'text-accent' : '';
   return (
-    <div className="flex-1 basis-[calc(50%-0.5rem)] rounded-xl border border-line bg-panel px-4 py-3 sm:basis-44 sm:px-5 sm:py-4">
-      <div className="text-[11px] font-medium uppercase tracking-wider text-muted sm:text-xs">{l}</div>
-      <div className={`mt-1 font-display text-2xl font-semibold tracking-tight sm:mt-1.5 sm:text-3xl ${color}`}>{value}</div>
-      {hint ? <div className="mt-1 text-xs text-muted">{hint}</div> : null}
+    <div className="flex-1 basis-[calc(50%-0.5rem)] border border-line bg-panel px-4 py-3 sm:basis-44">
+      <div className="text-[11px] font-bold uppercase tracking-wider text-muted">{l}</div>
+      <div className={`mt-1 font-display text-[22px] font-semibold leading-none tracking-tight sm:text-[26px] ${color}`}>{value}</div>
+      {hint ? <div className="mt-1.5 text-[11px] text-muted">{hint}</div> : null}
     </div>
   );
 }
@@ -162,13 +188,13 @@ export function Dot({ color }: { color: string }) {
 }
 
 export function Badge({ children }: { children: ReactNode }) {
-  return <span className="rounded-full bg-good/20 px-2.5 py-0.5 font-mono text-xs font-medium text-good">{children}</span>;
+  return <span className="inline-flex min-w-[24px] shrink-0 items-center justify-center rounded-full bg-good/15 px-2 py-0.5 font-mono text-[11px] font-semibold leading-none text-good">{children}</span>;
 }
 
 export function ErrorNote({ message }: { message: string }) {
   if (!message) return null;
   return (
-    <div role="alert" className="mb-4 rounded-lg border border-dangerline bg-dangerbg px-4 py-3 text-[13px] text-bad">
+    <div role="alert" className="mb-4 rounded-ctl border border-dangerline bg-dangerbg px-3.5 py-2.5 text-[13px] leading-snug text-bad">
       {message}
     </div>
   );

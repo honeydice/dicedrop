@@ -4,7 +4,7 @@ import { Fragment, useState } from 'react';
 import { deleteBox, rotateBoxToken, serverPower, setBoxState, syncContabo, type Result } from '@/app/(console)/actions';
 import { timeAgo } from '@/lib/format';
 import type { BoxState, OpsBox, OpsBoxes } from '@/lib/types';
-import { AccessHead, Badge, btnSq as btn, btnAccentSq as btnAccent, btnDangerSq as btnDanger, Card, CHIP, type ChipTone, Dot, ErrorNote, type HeadStat, sessionLabel, sessionTone, statusChipClasses, TONE } from './ui';
+import { AccessHead, Badge, btnSq as btn, btnAccentSq as btnAccent, btnDangerSq as btnDanger, Card, CHIP, type ChipTone, Dot, ErrorNote, type HeadStat, sessionLabel, sessionTone, statusChipClasses, TONE, btnText } from './ui';
 import { usePaged } from './Pager';
 import { useLive, useNow } from './useLive';
 
@@ -130,7 +130,7 @@ export function VpsView({ initial, initialError, perBox = 5 }: { initial: OpsBox
 
       {data.boxes.length === 0 ? (
         <Card>
-          <div className="px-5 py-12 text-center font-mono text-[13px] text-muted">
+          <div className="px-4 py-12 text-center font-mono text-[13px] text-muted">
             no boxes yet. connect contabo under settings to import your servers.
           </div>
         </Card>
@@ -184,7 +184,7 @@ export function VpsView({ initial, initialError, perBox = 5 }: { initial: OpsBox
             <tr>
               <td colSpan={6} className="border-b border-line bg-raised/30 p-0">
             <div className="bg-raised/40">
-            <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
+            <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-4">
               <div className="flex items-start gap-3.5">
                 <span className="mt-[7px]">
                   <Dot color={connTone(b)} />
@@ -242,15 +242,15 @@ export function VpsView({ initial, initialError, perBox = 5 }: { initial: OpsBox
                 </button>
               </div>
               {token && token.box === b.name ? (
-        <div role="status" className="mt-4 overflow-hidden rounded-2xl border border-accent/50 bg-panel">
-          <div className="flex items-center justify-between gap-3 border-b border-line bg-raised px-5 py-3">
+        <div role="status" className="mt-4 overflow-hidden border border-accent/50 bg-panel">
+          <div className="flex items-center justify-between gap-3 border-b border-line bg-raised px-4 py-3">
             <div className="font-mono text-[13px] text-muted">install {token.box}</div>
-            <button type="button" className="min-h-[44px] bg-transparent px-2 font-mono text-[13px] text-muted hover:text-fg" onClick={() => setToken(null)}>
+            <button type="button" className={btnText} onClick={() => setToken(null)}>
               close
             </button>
           </div>
-          <div className="px-5 py-4">
-            <code className="block break-all rounded-[10px] border border-edge bg-raised px-3.5 py-3 font-mono text-[13px] text-fg">{installCommand(token.value)}</code>
+          <div className="px-4 py-4">
+            <code className="block break-all rounded-ctl border border-edge bg-raised px-3.5 py-3 font-mono text-[13px] text-fg">{installCommand(token.value)}</code>
             <div className="mt-3 flex flex-wrap items-center gap-3">
               <button
                 type="button"
@@ -275,7 +275,7 @@ export function VpsView({ initial, initialError, perBox = 5 }: { initial: OpsBox
             </div>
 
             {b.provider_instance_id ? (
-              <div className="flex flex-wrap items-center justify-between gap-4 border-t border-divider px-5 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-4 border-t border-divider px-4 py-3">
                 <div className="flex items-start gap-3.5">
                   <span className="mt-[7px]">
                     <Dot color={serverTone(b.server_status)} />
@@ -324,7 +324,7 @@ export function VpsView({ initial, initialError, perBox = 5 }: { initial: OpsBox
               </div>
             ) : null}
 
-            <div className="border-t border-divider px-5 py-3">
+            <div className="border-t border-divider px-4 py-3">
               <div className="mb-2 font-mono text-xs text-muted">working on</div>
               {b.working.length === 0 ? (
                 <div className="font-mono text-[13px] text-muted">idle</div>
@@ -340,7 +340,7 @@ export function VpsView({ initial, initialError, perBox = 5 }: { initial: OpsBox
               )}
             </div>
 
-            <div className="border-t border-divider px-5 py-3">
+            <div className="border-t border-divider px-4 py-3">
               <div className="mb-2 font-mono text-xs text-muted">accounts on this box ({b.accounts.length} / {perBox} cap)</div>
               {b.accounts.length === 0 ? (
                 <div className="font-mono text-[13px] text-muted">none assigned. assign accounts on the accounts page.</div>

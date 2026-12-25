@@ -7,20 +7,20 @@ import { ThemeToggle } from '@/components/admin/ThemeToggle';
 import type { SelectorRow } from '@/app/(console)/settings/page';
 import type { ContaboStatus, OpsCard, OpsProxy, OpsWaitlistEntry } from '@/lib/types';
 import { usePaged } from './Pager';
-import { btn, btnAccent, btnDanger, Dot, ErrorNote, field, label, PageHead, TONE, when } from './ui';
+import { btn, btnAccent, btnDanger, Dot, ErrorNote, field, label, PageHead, TONE, when, btnTextDanger } from './ui';
 
 /** A settings group that stays folded to one line until it is clicked. */
 function Section({ title, summary, open, onToggle, children }: { title: string; summary?: string; open: boolean; onToggle: (title: string) => void; children: ReactNode }) {
   return (
-    <section className="overflow-hidden rounded-2xl border border-line bg-panel">
+    <section className="overflow-hidden border border-line bg-panel">
       <button
         type="button"
         aria-expanded={open}
         onClick={() => onToggle(title)}
-        className="flex min-h-[52px] w-full items-center gap-4 bg-raised px-5 py-3 text-left"
+        className="flex min-h-[44px] w-full items-center gap-4 bg-raised px-4 py-2 text-left hover:bg-chip"
       >
-        <span className="font-mono text-[14px] text-fg">{title}</span>
-        <span className="min-w-0 flex-1 truncate text-right font-mono text-[13px] text-muted">{summary}</span>
+        <span className="font-mono text-[13px] font-medium text-fg">{title}</span>
+        <span className="min-w-0 flex-1 truncate text-right font-mono text-[12px] text-muted">{summary}</span>
         <span aria-hidden="true" className="font-mono text-[13px] text-muted">
           {open ? '−' : '+'}
         </span>
@@ -152,16 +152,16 @@ export function SettingsView({
 
       <div className="space-y-2.5">
         <Section title="waitlist" summary={`${waitlist.length} signup${waitlist.length === 1 ? '' : 's'}`} open={openSet.has('waitlist')} onToggle={toggle}>
-          <div className="px-5 py-4">
+          <div className="px-4 py-4">
             {waitlist.length === 0 ? (
               <p className="text-[13px] text-muted">No early-access signups yet. They&rsquo;ll appear here when people join from the homepage.</p>
             ) : (
               <div className="space-y-2">
                 {waitlist.map((w) => (
-                  <div key={w.id} className="rounded-lg border border-line bg-raised/40 px-3.5 py-3">
+                  <div key={w.id} className="rounded-ctl border border-line bg-raised/40 px-3.5 py-3">
                     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                       <span className="font-mono text-[14px] text-fg">{w.email}</span>
-                      {w.marketplace ? <span className="rounded bg-raised px-1.5 py-px font-mono text-[11px] text-muted">{w.marketplace}</span> : null}
+                      {w.marketplace ? <span className="rounded-ctl bg-raised px-1.5 py-px font-mono text-[11px] text-muted">{w.marketplace}</span> : null}
                       {w.monthly_orders ? <span className="font-mono text-[12px] text-muted">{w.monthly_orders} orders/mo</span> : null}
                       <span className="ml-auto font-mono text-[11px] text-muted">{when(w.created_at)}</span>
                     </div>
@@ -174,13 +174,13 @@ export function SettingsView({
         </Section>
 
         <Section title="appearance" summary={summary['appearance']} open={openSet.has('appearance')} onToggle={toggle}>
-          <div className="px-5 py-4">
+          <div className="px-4 py-4">
             <ThemeToggle />
           </div>
         </Section>
 
         <Section title="contabo connection" summary={summary['contabo connection']} open={openSet.has('contabo connection')} onToggle={toggle}>
-          <div className="px-5 py-4">
+          <div className="px-4 py-4">
             <div className="flex items-start gap-3.5">
               <span className="mt-[7px]">
                 <Dot color={connected ? (contabo?.last_sync_error ? TONE.warn : TONE.good) : TONE.muted} />
@@ -276,7 +276,7 @@ export function SettingsView({
 
         <Section title="kameleo" summary={summary['kameleo']} open={openSet.has('kameleo')} onToggle={toggle}>
           <form
-            className="flex flex-wrap items-end gap-3 px-5 py-4"
+            className="flex flex-wrap items-end gap-3 px-4 py-4"
             autoComplete="off"
             onSubmit={async (e) => {
               e.preventDefault();
@@ -322,7 +322,7 @@ export function SettingsView({
 
         <Section title="multilogin" summary={summary['multilogin']} open={openSet.has('multilogin')} onToggle={toggle}>
           <form
-            className="flex flex-wrap items-end gap-3 px-5 py-4"
+            className="flex flex-wrap items-end gap-3 px-4 py-4"
             autoComplete="off"
             onSubmit={async (e) => {
               e.preventDefault();
@@ -368,11 +368,11 @@ export function SettingsView({
         </Section>
 
         <Section title="proxies" summary={summary['proxies']} open={openSet.has('proxies')} onToggle={toggle}>
-          <div className="px-5 pt-4">
+          <div className="px-4 pt-4">
             {proxyNotice ? <div className="mt-2 text-[13px] text-good">{proxyNotice}</div> : null}
           </div>
           <form
-            className="grid gap-3 px-5 py-4 sm:grid-cols-[1fr_auto]"
+            className="grid gap-3 px-4 py-4 sm:grid-cols-[1fr_auto]"
             autoComplete="off"
             onSubmit={async (e) => {
               e.preventDefault();
@@ -405,7 +405,7 @@ export function SettingsView({
                 value={proxyText}
                 onChange={(e) => setProxyText(e.target.value)}
                 placeholder="isp.provider.com:10001:username:password"
-                className="w-full rounded-[10px] border border-edge bg-raised px-3.5 py-2.5 font-mono text-[13px] text-fg"
+                className="w-full rounded-ctl border border-edge bg-raised px-3.5 py-2.5 font-mono text-[13px] text-fg"
                 style={{ WebkitTextSecurity: proxyText ? 'disc' : undefined } as React.CSSProperties}
               />
               <div className="mt-2 flex flex-wrap items-center gap-3">
@@ -438,7 +438,7 @@ export function SettingsView({
             </div>
           </form>
           {shownProxies.map((p) => (
-            <div key={p.id} className="flex flex-wrap items-center gap-x-3.5 gap-y-1 border-t border-divider px-5 py-2">
+            <div key={p.id} className="flex flex-wrap items-center gap-x-3.5 gap-y-1 border-t border-divider px-4 py-2">
               <Dot color={p.account_id ? TONE.good : TONE.muted} />
               <span className="font-mono text-[13px]">{p.label}</span>
               <span className="font-mono text-[13px] text-muted">
@@ -447,7 +447,7 @@ export function SettingsView({
               <button
                 type="button"
                 disabled={busy}
-                className="ml-auto min-h-[44px] bg-transparent px-2 font-mono text-[13px] text-bad disabled:opacity-40"
+                className={`ml-auto ${btnTextDanger}`}
                 onClick={() => {
                   if (!window.confirm(`Remove ${p.label}?${p.account_label ? ` ${p.account_label} goes back to no proxy.` : ''}`)) return;
                   void save(() => removeProxies([p.id]));
@@ -461,7 +461,7 @@ export function SettingsView({
         </Section>
 
         <Section title="cards" summary={summary['cards']} open={openSet.has('cards')} onToggle={toggle}>
-          <div className="px-5 py-3">
+          <div className="px-4 py-3">
             {cards.length === 0 ? <div className="py-2 font-mono text-[13px] text-muted">no cards yet.</div> : null}
             {cards.map((c) => (
               <div key={c.id} className="flex flex-wrap items-center gap-x-3.5 gap-y-2 border-b border-divider py-2.5 last:border-b-0">
@@ -519,7 +519,7 @@ export function SettingsView({
         </Section>
 
         <Section title="two-step codes" summary={summary['two-step codes']} open={openSet.has('two-step codes')} onToggle={toggle}>
-          <div className="px-5 py-3">
+          <div className="px-4 py-3">
             {twoStep.length === 0 ? (
               <div className="py-4 font-mono text-[13px] text-muted">no accounts yet. add one on the accounts page.</div>
             ) : (
@@ -597,7 +597,7 @@ export function SettingsView({
         </Section>
 
         <Section title="order checks" summary={summary['order checks']} open={openSet.has('order checks')} onToggle={toggle}>
-          <div className="flex flex-wrap items-end gap-3 px-5 py-4">
+          <div className="flex flex-wrap items-end gap-3 px-4 py-4">
             <div className="basis-72">
               <label htmlFor="check-every" className={label}>
                 Check placed orders on Amazon every (minutes)
@@ -611,7 +611,7 @@ export function SettingsView({
         </Section>
 
         <Section title="vps capacity" summary={summary['vps capacity']} open={openSet.has('vps capacity')} onToggle={toggle}>
-          <div className="flex flex-wrap items-end gap-3 px-5 py-4">
+          <div className="flex flex-wrap items-end gap-3 px-4 py-4">
             <div className="basis-64">
               <label htmlFor="per-box" className={label}>
                 Accounts per VPS (auto-assign limit)
@@ -622,7 +622,7 @@ export function SettingsView({
               Save
             </button>
           </div>
-          <div className="flex flex-wrap items-end gap-3 px-5 pb-4">
+          <div className="flex flex-wrap items-end gap-3 px-4 pb-4">
             <div className="basis-44">
               <label htmlFor="at-once" className={label}>
                 Orders at once per VPS
@@ -636,7 +636,7 @@ export function SettingsView({
         </Section>
 
         <Section title="day boundary" summary={summary['day boundary']} open={openSet.has('day boundary')} onToggle={toggle}>
-          <div className="flex flex-wrap items-end gap-3 px-5 py-4">
+          <div className="flex flex-wrap items-end gap-3 px-4 py-4">
             <div className="basis-64">
               <label htmlFor="tz" className={label}>
                 Time zone for &quot;today&quot; totals and daily account caps
@@ -656,7 +656,7 @@ export function SettingsView({
         </Section>
 
         <Section title="selectors" summary={summary['selectors']} open={openSet.has('selectors')} onToggle={toggle}>
-          <div className="px-5 py-4">
+          <div className="px-4 py-4">
             {selectors.map((s) => {
               const draft = drafts[s.key] ?? s.value;
               return (
@@ -695,7 +695,7 @@ export function SettingsView({
         </Section>
 
         <Section title="operators" summary={summary['operators']} open={openSet.has('operators')} onToggle={toggle}>
-          <div className="px-5 py-4">
+          <div className="px-4 py-4">
             <ul className="space-y-1 font-mono text-[13px]">
               {operators.map((email) => (
                 <li key={email}>{email}</li>

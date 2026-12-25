@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { cardStatus, checkAccountBalance, clearCardDetails, listProxies, saveAccount, saveCardDetails, setAccountTier, setPrimeActive, type AccountForm, type CardDetails } from '@/app/(console)/actions';
 import type { OpsAccount, OpsAccounts, OpsProxy } from '@/lib/types';
-import { btn, btnAccent, Dot, ErrorNote, field, label, TONE } from './ui';
+import { btn, btnAccent, Dot, ErrorNote, field, label, TONE, btnOutlineSq, btnSq, btnText, btnTextDanger, tabBtn } from './ui';
 
 type Tab = 'details' | 'payment' | 'assignment' | 'settings';
 const TABS: { id: Tab; name: string }[] = [
@@ -165,13 +165,13 @@ export function AccountModal({ account, data, onClose, onSaved, defaultStage }: 
     set({ allowed_clients: form.allowed_clients.includes(id) ? form.allowed_clients.filter((x) => x !== id) : [...form.allowed_clients, id] });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/60 p-4 sm:p-10" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-labelledby="acct-title" className="w-full max-w-2xl overflow-hidden rounded-2xl border border-line bg-panel">
-        <div className="flex items-center justify-between gap-3 border-b border-line bg-raised px-5 py-3">
+    <div className="dd-veil fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 p-4 sm:p-10" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div role="dialog" aria-modal="true" aria-labelledby="acct-title" className="w-full max-w-2xl overflow-hidden border border-line bg-panel">
+        <div className="flex items-center justify-between gap-3 border-b border-line bg-raised px-4 py-3">
           <h2 id="acct-title" className="font-mono text-[13px] text-muted">
             {editing ? `PATCH /accounts/${account.label}` : 'POST /accounts'}
           </h2>
-          <button type="button" className="min-h-[44px] bg-transparent px-2 font-mono text-[13px] text-muted hover:text-fg" onClick={onClose}>
+          <button type="button" className={btnText} onClick={onClose}>
             close
           </button>
         </div>
@@ -184,7 +184,7 @@ export function AccountModal({ account, data, onClose, onSaved, defaultStage }: 
               role="tab"
               aria-selected={tab === t.id}
               onClick={() => setTab(t.id)}
-              className="-mb-px min-h-[44px] border-b-2 bg-transparent px-3 text-sm font-medium"
+              className={tabBtn}
               style={{ borderBottomColor: tab === t.id ? 'rgb(var(--accent))' : 'transparent', color: tab === t.id ? 'rgb(var(--strong))' : 'rgb(var(--muted))' }}
             >
               {t.name}
@@ -199,7 +199,7 @@ export function AccountModal({ account, data, onClose, onSaved, defaultStage }: 
             void submit();
           }}
         >
-          <div className="px-5 py-5">
+          <div className="px-4 py-5">
             <ErrorNote message={error} />
 
             {tab === 'details' ? (
@@ -296,7 +296,7 @@ export function AccountModal({ account, data, onClose, onSaved, defaultStage }: 
                   and picked here.
                 </p>
 
-                <div className="mt-6 rounded-xl border border-line">
+                <div className="mt-6 border border-line">
                   <div className="flex items-center justify-between gap-3 border-b border-line bg-raised px-4 py-2.5">
                     <span className="font-mono text-xs text-muted">card details · for Amazon&apos;s verify-payment page</span>
                     <span className="font-mono text-xs" style={{ color: cardSaved.set ? TONE.good : TONE.muted }}>
@@ -349,7 +349,7 @@ export function AccountModal({ account, data, onClose, onSaved, defaultStage }: 
                           <button
                             type="button"
                             disabled={busy}
-                            className="min-h-[44px] bg-transparent px-2 font-mono text-[13px] text-bad disabled:opacity-40"
+                            className={btnTextDanger}
                             onClick={async () => {
                               if (!account || !window.confirm('Remove the saved card details from this account?')) return;
                               setBusy(true);
@@ -398,7 +398,7 @@ export function AccountModal({ account, data, onClose, onSaved, defaultStage }: 
                     </span>
                     <span className="font-mono text-xs text-muted">{proxies === null ? 'loading' : `${available.filter((p) => !p.account_id).length} available`}</span>
                   </div>
-                  <div role="radiogroup" aria-labelledby="am-proxy-label" className="max-h-[232px] overflow-y-auto rounded-[10px] border border-edge">
+                  <div role="radiogroup" aria-labelledby="am-proxy-label" className="max-h-[232px] overflow-y-auto rounded-ctl border border-edge">
                     {[{ id: '', label: 'none', host: '', port: 0 }, ...available].map((p) => {
                       const picked = form.proxy_id === p.id;
                       return (
@@ -430,7 +430,7 @@ export function AccountModal({ account, data, onClose, onSaved, defaultStage }: 
                         type="button"
                         aria-pressed={form.visibility === v}
                         onClick={() => set({ visibility: v })}
-                        className="min-h-[44px] rounded-[10px] border bg-raised px-3.5 py-2 text-left"
+                        className="min-h-[44px] rounded-ctl border bg-raised px-3.5 py-2 text-left"
                         style={{ borderColor: form.visibility === v ? 'rgb(var(--accent))' : 'rgb(var(--edge))' }}
                       >
                         <span className="block font-mono text-sm text-fg">{v}</span>
@@ -439,7 +439,7 @@ export function AccountModal({ account, data, onClose, onSaved, defaultStage }: 
                     ))}
                   </div>
                   {form.visibility === 'private' ? (
-                    <div className="mt-3 rounded-[10px] border border-edge px-3.5 py-1">
+                    <div className="mt-3 rounded-ctl border border-edge px-3.5 py-1">
                       {data.clients.length === 0 ? (
                         <p className="py-2.5 text-[13px] text-muted">Create a client on the Clients page, then pick it here.</p>
                       ) : (
@@ -456,7 +456,7 @@ export function AccountModal({ account, data, onClose, onSaved, defaultStage }: 
             {tab === 'settings' ? (
               <div className="grid gap-4 sm:grid-cols-3">
                 {account ? (
-                  <div className="rounded-lg border border-edge bg-ink px-4 py-3 sm:col-span-3">
+                  <div className="rounded-ctl border border-edge bg-ink px-4 py-3 sm:col-span-3">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <div className="font-mono text-[11px] uppercase tracking-wide text-muted">Maturity tier</div>
@@ -493,7 +493,7 @@ export function AccountModal({ account, data, onClose, onSaved, defaultStage }: 
                   </div>
                 ) : null}
                 {account ? (
-                  <div className="rounded-lg border border-edge bg-ink px-4 py-3 sm:col-span-3">
+                  <div className="rounded-ctl border border-edge bg-ink px-4 py-3 sm:col-span-3">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <div className="font-mono text-[11px] uppercase tracking-wide text-muted">Prime &amp; balance</div>
@@ -514,7 +514,7 @@ export function AccountModal({ account, data, onClose, onSaved, defaultStage }: 
                         <button
                           type="button"
                           disabled={balBusy}
-                          className="border border-edge bg-raised px-3 py-1.5 font-mono text-[12px] text-soft hover:text-fg disabled:opacity-40"
+                          className={btnSq}
                           onClick={async () => {
                             setBalBusy(true); setBalMsg('');
                             try { const r = await checkAccountBalance(account.id); setBalMsg(r.ok ? 'balance check queued' : 'failed'); } finally { setBalBusy(false); }
@@ -525,7 +525,7 @@ export function AccountModal({ account, data, onClose, onSaved, defaultStage }: 
                         <button
                           type="button"
                           disabled={primeBusy}
-                          className={`border px-3 py-1.5 font-mono text-[12px] disabled:opacity-40 ${primeOn ? 'border-edge bg-raised text-soft hover:text-fg' : 'border-accent bg-raised text-accent hover:bg-accent hover:text-onaccent'}`}
+                          className={primeOn ? btnSq : btnOutlineSq}
                           onClick={async () => {
                             const next = !primeOn;
                             setPrimeBusy(true);
@@ -564,7 +564,7 @@ export function AccountModal({ account, data, onClose, onSaved, defaultStage }: 
             ) : null}
           </div>
 
-          <div className="flex flex-wrap items-center justify-end gap-3 border-t border-line px-5 py-4">
+          <div className="flex flex-wrap items-center justify-end gap-3 border-t border-line px-4 py-4">
             <button type="button" className={btn} onClick={onClose}>
               Cancel
             </button>

@@ -33,7 +33,7 @@ export function ThemeToggle() {
       <div className="text-[13px] font-medium text-soft" id="theme-label">
         Appearance
       </div>
-      <div role="group" aria-labelledby="theme-label" className="inline-flex overflow-hidden rounded-[10px] border border-edge">
+      <div role="group" aria-labelledby="theme-label" className="inline-flex overflow-hidden rounded-ctl border border-edge">
         <button type="button" aria-pressed={theme === 'dark'} onClick={() => choose('dark')} className={`${base} ${theme === 'dark' ? on : off}`}>
           Dark
         </button>

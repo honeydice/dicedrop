@@ -31,7 +31,7 @@ export function SideNav() {
             key={item.href}
             href={item.href}
             aria-current={active ? 'page' : undefined}
-            className={`flex min-h-[40px] shrink-0 items-center rounded-lg px-3 font-mono text-[14px] no-underline md:min-h-[44px] md:px-3.5 ${
+            className={`flex min-h-[40px] shrink-0 items-center rounded-ctl px-3 font-mono text-[14px] no-underline md:min-h-[44px] md:px-3.5 ${
               active ? 'bg-raised text-strong' : 'text-muted hover:bg-raised/60 hover:text-strong'
             }`}
           >

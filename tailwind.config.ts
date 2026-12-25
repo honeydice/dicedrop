@@ -28,6 +28,8 @@ const config: Config = {
         dangerline: token('dangerline'),
         dangerbg: token('dangerbg'),
       },
+      // One corner for every control (buttons, fields, notes). Panels, cards and tables stay square.
+      borderRadius: { ctl: '3px' },
       fontFamily: {
         sans: ['Inter', 'system-ui', 'sans-serif'],
         display: ['"Space Grotesk"', 'Inter', 'sans-serif'],

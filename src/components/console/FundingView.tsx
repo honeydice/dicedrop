@@ -2,7 +2,7 @@
 
 import { type ChangeEvent, useMemo, useRef, useState } from 'react';
 import type { OpsCard, OpsCards } from '@/lib/types';
-import { AccessHead, Card, ErrorNote, btn, btnAccent, cardStatusClasses, td, th } from './ui';
+import { AccessHead, Card, ErrorNote, btn, btnAccent, cardStatusClasses, td, th, btnMicro, btnMicroAccent, btnMicroBase, btnMicroDanger, btnRow } from './ui';
 import { usePaged } from './Pager';
 import { useLive } from './useLive';
 
@@ -389,7 +389,7 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
       />
       <ErrorNote message={error} />
       {removing ? (
-        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 p-4 sm:p-10" onMouseDown={(e) => e.target === e.currentTarget && !busy && setRemoving(null)}>
+        <div className="dd-veil fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 p-4 sm:p-10" onMouseDown={(e) => e.target === e.currentTarget && !busy && setRemoving(null)}>
           <div role="dialog" aria-modal="true" aria-label="Remove this card" className="w-full max-w-lg border border-line bg-panel">
             <div className="border-b border-line px-4 py-3 font-mono text-[12px] text-soft">
               <div className="font-bold text-fg">Remove card {removing.code_mask} · {money2(removing.face_value)}</div>
@@ -398,11 +398,11 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
               </div>
             </div>
             <div className="flex flex-col gap-3 px-4 py-4">
-              <button className="border border-accent bg-accent px-3 py-2 text-left font-mono text-[12px] text-onaccent disabled:opacity-40" disabled={busy} onClick={() => removeCard('refunded')}>
+              <button className="rounded-ctl border border-accent bg-accent px-3 py-2.5 text-left font-mono text-[12px] font-semibold text-onaccent disabled:opacity-40" disabled={busy} onClick={() => removeCard('refunded')}>
                 <span className="font-bold">Refunded</span>
                 <span className="mt-0.5 block opacity-80">The supplier gave the money back. The card and what it cost come off the dashboard numbers.</span>
               </button>
-              <button className="border border-dangerline bg-raised px-3 py-2 text-left font-mono text-[12px] text-bad disabled:opacity-40" disabled={busy} onClick={() => removeCard('writeoff')}>
+              <button className="rounded-ctl border border-dangerline bg-raised px-3 py-2.5 text-left font-mono text-[12px] text-bad hover:bg-dangerbg disabled:opacity-40" disabled={busy} onClick={() => removeCard('writeoff')}>
                 <span className="font-bold">Write off</span>
                 <span className="mt-0.5 block opacity-80">The money is gone. {money2(removing.remaining ?? removing.face_value)} is recorded as a loss and the card moves to the lost page.</span>
               </button>
@@ -413,7 +413,7 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
       ) : null}
 
       {proof ? (
-        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 p-4 sm:p-10" onMouseDown={(e) => e.target === e.currentTarget && setProof(null)}>
+        <div className="dd-veil fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 p-4 sm:p-10" onMouseDown={(e) => e.target === e.currentTarget && setProof(null)}>
           <div role="dialog" aria-modal="true" aria-label="What Amazon said about this card" className="w-full max-w-4xl overflow-hidden border border-line bg-panel">
             <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3">
               <div className="font-mono text-[12px] text-soft">
@@ -447,7 +447,7 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
           type="button"
           onClick={() => setFilt('paused')}
           className="mb-4 block w-full border px-4 py-3 text-left font-mono text-[13px] font-bold"
-          style={{ borderColor: '#dc2626', background: 'rgba(220,38,38,0.12)', color: '#f87171' }}
+          style={{ borderColor: 'var(--st-issue-fg)', background: 'rgb(var(--bad) / 0.1)', color: 'rgb(var(--bad))' }}
         >
           ⚠ {pausedCards.length} gift card{pausedCards.length === 1 ? ' is' : 's are'} paused for review · Amazon rejected {pausedCards.length === 1 ? 'it' : 'them'} twice · click to see {pausedCards.length === 1 ? 'it' : 'them'}, then activate or replace
         </button>
@@ -524,7 +524,7 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
                       className="min-w-[14rem] flex-1 border border-edge bg-ink px-2.5 py-1.5 font-mono text-[13px] text-fg"
                     />
                     <button
-                      className="border border-edge bg-raised px-2 py-1 font-mono text-[11px] text-muted hover:text-fg disabled:opacity-40"
+                      className={btnRow}
                       disabled={manualRows.length === 1}
                       onClick={() => setManualRows((rows) => rows.filter((_, n) => n !== i))}
                       aria-label={`Remove card ${i + 1}`}
@@ -554,7 +554,7 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
       {staged ? (
         <div className="mb-4">
           <Card title="review import — confirm before it goes live">
-            <div className="flex flex-wrap gap-5 border-b border-line px-4 py-3 font-mono text-[12px] text-soft sm:px-5">
+            <div className="flex flex-wrap gap-4 border-b border-line px-4 py-3 font-mono text-[12px] text-soft sm:px-5">
               <span>
                 <b className="text-fg">{staged.rows.length}</b> cards
               </span>
@@ -646,7 +646,7 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
               <button
                 key={f}
                 onClick={() => setFilt(f)}
-                className={`border px-2.5 py-1 font-mono text-[11px] ${filt === f ? 'border-accent bg-accent text-onaccent' : 'border-line bg-chip text-muted'}`}
+                className={`rounded-ctl border px-2.5 py-1 font-mono text-[11px] ${filt === f ? 'border-accent bg-accent font-semibold text-onaccent' : 'border-line bg-chip text-muted hover:text-fg'}`}
               >
                 {f}
               </button>
@@ -656,7 +656,7 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
               <button
                 key={d}
                 onClick={() => setDen(d)}
-                className={`border px-2 py-1 font-mono text-[11px] ${den === d ? 'border-accent bg-accent text-onaccent' : 'border-line bg-chip text-muted'}`}
+                className={`rounded-ctl border px-2 py-1 font-mono text-[11px] ${den === d ? 'border-accent bg-accent font-semibold text-onaccent' : 'border-line bg-chip text-muted hover:text-fg'}`}
               >
                 {d === 'all' ? 'all $' : `$${d}`}
               </button>
@@ -702,7 +702,7 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
                       {revealed[c.id] ?? c.code_mask}
                       {revealed[c.id] ? null : (
                         <button
-                          className="ml-2 border border-edge bg-raised px-1.5 text-[10px] text-muted hover:text-fg"
+                          className={`ml-2 ${btnMicro}`}
                           onClick={() => reveal(c.id)}
                         >
                           reveal
@@ -714,7 +714,7 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
                       <span className={`inline-block border px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${cardStatusClasses(c.status)}`} title={c.note ?? undefined}>{c.status}</span>
                       {c.amazon_said || c.has_proof ? (
                         <button
-                          className="ml-2 border border-edge bg-raised px-2 py-0.5 font-mono text-[10px] text-soft hover:text-fg"
+                          className={`ml-2 ${btnMicro}`}
                           title={c.amazon_said ? `Amazon said: ${c.amazon_said}` : 'What Amazon showed when this card was tried'}
                           onClick={() => openProof(c.id)}
                         >
@@ -722,7 +722,7 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
                         </button>
                       ) : null}
                       {(c.status === 'new' || c.status === 'paused') && !c.account_label ? (
-                        <button className="ml-2 border border-edge bg-raised px-2 py-0.5 align-middle font-mono text-[10px] text-muted hover:text-bad disabled:opacity-40" disabled={busy} title="Take this card out of the library: refunded by the supplier, or written off" onClick={() => setRemoving(c)}>remove</button>
+                        <button className={`ml-2 align-middle ${btnMicroBase} text-muted hover:text-bad`} disabled={busy} title="Take this card out of the library: refunded by the supplier, or written off" onClick={() => setRemoving(c)}>remove</button>
                       ) : null}
                       {c.status === 'paused' ? (
                         <span className="ml-2 inline-flex flex-wrap items-center gap-1.5 align-middle">
@@ -735,14 +735,14 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
                                 placeholder="replacement code"
                                 className="w-44 border border-edge bg-ink px-2 py-0.5 font-mono text-[11px] text-fg"
                               />
-                              <button className="border border-accent bg-accent px-2 py-0.5 font-mono text-[10px] text-onaccent disabled:opacity-40" disabled={busy || newCode.trim().length < 8} onClick={() => reviewCard(c.id, 'replace', newCode)}>save</button>
-                              <button className="border border-edge bg-raised px-2 py-0.5 font-mono text-[10px] text-muted" onClick={() => { setReplacing(''); setNewCode(''); }}>cancel</button>
+                              <button className={btnMicroAccent} disabled={busy || newCode.trim().length < 8} onClick={() => reviewCard(c.id, 'replace', newCode)}>save</button>
+                              <button className={btnMicro} onClick={() => { setReplacing(''); setNewCode(''); }}>cancel</button>
                             </>
                           ) : (
                             <>
-                              <button className="border border-accent bg-accent px-2 py-0.5 font-mono text-[10px] text-onaccent disabled:opacity-40" disabled={busy} title="The card is fine: put it back in use. It gets two fresh tries." onClick={() => reviewCard(c.id, 'activate')}>activate</button>
-                              <button className="border border-edge bg-raised px-2 py-0.5 font-mono text-[10px] text-soft hover:text-fg disabled:opacity-40" disabled={busy} title="Enter the replacement code from the card issuer" onClick={() => { setReplacing(c.id); setNewCode(''); }}>replace</button>
-                              <button className="border border-dangerline bg-raised px-2 py-0.5 font-mono text-[10px] text-bad disabled:opacity-40" disabled={busy} title="Write this card off as a loss" onClick={() => reviewCard(c.id, 'lost')}>write off</button>
+                              <button className={btnMicroAccent} disabled={busy} title="The card is fine: put it back in use. It gets two fresh tries." onClick={() => reviewCard(c.id, 'activate')}>activate</button>
+                              <button className={btnMicro} disabled={busy} title="Enter the replacement code from the card issuer" onClick={() => { setReplacing(c.id); setNewCode(''); }}>replace</button>
+                              <button className={btnMicroDanger} disabled={busy} title="Write this card off as a loss" onClick={() => reviewCard(c.id, 'lost')}>write off</button>
                             </>
                           )}
                         </span>
@@ -758,14 +758,14 @@ export function FundingView({ initial, initialError }: { initial: OpsCards; init
                         <span className="inline-flex flex-wrap items-center gap-1.5">
                           <input value={srcSupplier} onChange={(e) => setSrcSupplier(e.target.value)} placeholder="supplier" className="w-28 border border-edge bg-ink px-2 py-0.5 font-mono text-[11px] text-fg" />
                           <input autoFocus value={srcOrder} onChange={(e) => setSrcOrder(e.target.value)} placeholder="order #" className="w-36 border border-edge bg-ink px-2 py-0.5 font-mono text-[11px] text-fg" />
-                          <button className="border border-accent bg-accent px-2 py-0.5 font-mono text-[10px] text-onaccent disabled:opacity-40" disabled={busy || !srcOrder.trim()} title="Saves on this card and fills the rest of the same import where nothing is recorded" onClick={() => saveSource(c.id)}>save</button>
-                          <button className="border border-edge bg-raised px-2 py-0.5 font-mono text-[10px] text-muted" onClick={() => setSourcing('')}>cancel</button>
+                          <button className={btnMicroAccent} disabled={busy || !srcOrder.trim()} title="Saves on this card and fills the rest of the same import where nothing is recorded" onClick={() => saveSource(c.id)}>save</button>
+                          <button className={btnMicro} onClick={() => setSourcing('')}>cancel</button>
                         </span>
                       ) : (
                         <>
                           {c.supplier_order ? `${c.supplier ? c.supplier + ' · ' : ''}${c.supplier_order}` : <span className="text-muted">—</span>}
                           <button
-                            className="ml-2 border border-edge bg-raised px-1.5 text-[10px] text-muted hover:text-fg"
+                            className={`ml-2 ${btnMicro}`}
                             onClick={() => { setSourcing(c.id); setSrcSupplier(c.supplier ?? ''); setSrcOrder(c.supplier_order ?? ''); }}
                           >
                             {c.supplier_order ? 'edit' : 'add'}

@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { PageWidth } from '@/components/console/PageWidth';
 import { SideNav } from '@/components/console/SideNav';
 import { Logo } from '@/components/Logo';
+import { btnSq } from '@/components/console/ui';
 
 /** The console frame: sidebar on desktop, a compact top bar with a scrolling tab row on phones. */
 export function Shell({ email, version, signOut, children }: { email: string; version: string; signOut: (formData: FormData) => void | Promise<void>; children: ReactNode }) {
@@ -23,7 +24,7 @@ export function Shell({ email, version, signOut, children }: { email: string; ve
             <div className="hidden font-mono text-[12px] text-muted md:block">operator console</div>
           </div>
           <form action={signOut} className="md:hidden">
-            <button type="submit" className="min-h-[36px] rounded-lg border border-line bg-transparent px-3 font-mono text-[12px] text-muted">
+            <button type="submit" className={btnSq}>
               sign out
             </button>
           </form>
@@ -34,7 +35,7 @@ export function Shell({ email, version, signOut, children }: { email: string; ve
             {email}
           </div>
           <form action={signOut}>
-            <button type="submit" className="min-h-[44px] w-full rounded-lg border border-line bg-transparent px-3.5 text-left text-[13px] text-muted hover:text-strong">
+            <button type="submit" className="min-h-[44px] w-full rounded-ctl border border-line bg-transparent px-3.5 text-left text-[13px] text-muted hover:border-edge hover:bg-raised/60 hover:text-strong md:min-h-[40px]">
               Sign out
             </button>
           </form>

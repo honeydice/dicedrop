@@ -88,6 +88,122 @@ input::placeholder {
   outline-offset: 2px;
 }
 
+/* ------------------------------------------------------------------------------------------------
+   Interaction layer (ui-rework). Every control answers the hand the same way, on every screen:
+   a quick color change on hover, a 1px press on click, a tight ring on focus, and no tap delay.
+   Written with :where() so it adds no weight: any class on the element still wins.
+   ------------------------------------------------------------------------------------------------ */
+html {
+  -webkit-tap-highlight-color: transparent;
+  text-rendering: optimizeLegibility;
+  scrollbar-color: rgb(var(--edge)) transparent;
+  scrollbar-width: thin;
+}
+::selection {
+  background: rgb(var(--accent) / 0.32);
+}
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb { background: rgb(var(--edge)); border: 2px solid rgb(var(--ink)); }
+*::-webkit-scrollbar-thumb:hover { background: rgb(var(--muted) / 0.6); }
+
+:where(button, [role='button'], [role='tab'], summary, a, select, input, textarea) {
+  touch-action: manipulation; /* no 300ms wait before a tap registers */
+}
+:where(button, [role='button'], [role='tab'], summary, a) {
+  transition:
+    background-color 110ms ease-out,
+    border-color 110ms ease-out,
+    color 110ms ease-out,
+    opacity 110ms ease-out,
+    filter 110ms ease-out,
+    transform 60ms ease-out;
+}
+:where(button, [role='button'], [role='tab']):where(:not(:disabled):not([aria-disabled='true'])) {
+  cursor: pointer;
+}
+/* Hover: a small lift in brightness for every button, including ones with no hover class of their own. */
+@media (hover: hover) {
+  :where(button, [role='button']):where(:not(:disabled):not([aria-disabled='true'])):hover {
+    filter: brightness(1.14);
+  }
+  :root[data-theme='light'] :where(button, [role='button']):where(:not(:disabled):not([aria-disabled='true'])):hover {
+    filter: brightness(0.96);
+  }
+  /* Rows in a list answer the pointer too. A cell with its own background keeps it. */
+  :where(tbody tr:hover) > :where(td) {
+    background-color: rgb(var(--raised) / 0.55);
+  }
+}
+/* Press: the control moves down a pixel while the finger or mouse is on it. */
+:where(button, [role='button']):where(:not(:disabled):not([aria-disabled='true'])):active {
+  transform: translateY(1px);
+  filter: brightness(0.94);
+}
+:where(button:disabled, [aria-disabled='true']) {
+  cursor: not-allowed;
+}
+
+/* Fields: one hover and one focus look for every input, select and text box. */
+:where(input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='range']), select, textarea) {
+  transition: border-color 110ms ease-out, box-shadow 110ms ease-out, background-color 110ms ease-out;
+}
+@media (hover: hover) {
+  :where(input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='range']), select, textarea):where(:not(:disabled):not(:focus)):hover {
+    border-color: rgb(var(--muted) / 0.55);
+  }
+}
+:where(input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='range']), select, textarea):focus-visible {
+  outline: none;
+  border-color: rgb(var(--accent));
+  box-shadow: 0 0 0 3px rgb(var(--accent) / 0.22);
+}
+:where(input, select, textarea):disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+:where(input[type='checkbox'], input[type='radio']) {
+  accent-color: rgb(var(--accent));
+  cursor: pointer;
+}
+select {
+  cursor: pointer;
+}
+
+/* Numbers line up in columns wherever the data face is used. */
+.font-mono {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Windows and menus arrive with a short fade, so it is clear what just opened. */
+@keyframes dd-arrive {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes dd-veil {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+[role='dialog'] {
+  animation: dd-arrive 140ms ease-out;
+  box-shadow: 0 18px 50px rgb(0 0 0 / 0.45);
+}
+.dd-veil {
+  animation: dd-veil 120ms ease-out;
+}
+[role='menu'] {
+  animation: dd-arrive 100ms ease-out;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.4);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+  .dd-working::after { animation-duration: 1.2s !important; }
+}
+
 /* Default density: the whole app renders at 80% on tablets and desktops.
    Phones keep full size so text and buttons stay comfortable. */
 @media (min-width: 768px) {

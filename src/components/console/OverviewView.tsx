@@ -73,7 +73,7 @@ export function OverviewView({ initial, initialError }: { initial: OpsOverview |
       <ErrorNote message={error} />
 
       <div
-        className="mb-5 rounded-2xl border px-5 py-4"
+        className="mb-4 border px-4 py-4"
         style={{ borderColor: healthy ? 'rgb(var(--good) / 0.4)' : 'rgb(var(--warn) / 0.5)' }}
       >
         <div className="flex items-center gap-3 font-mono text-[15px]">
@@ -102,7 +102,7 @@ export function OverviewView({ initial, initialError }: { initial: OpsOverview |
         <Tile label="Placed, last 24h" value={String(o.placed_24h)} hint={`${o.received_24h} received`} />
         <Tile label="Spent today" value={money(Number(o.spent_today))} hint={`${o.awaiting_tracking} awaiting tracking`} />
       </section>
-      <section aria-label="Infrastructure" className="mb-5 flex flex-wrap gap-3">
+      <section aria-label="Infrastructure" className="mb-4 flex flex-wrap gap-3">
         <Tile
           label="Boxes online"
           value={`${data.boxes.online} / ${data.boxes.total}`}
@@ -121,9 +121,9 @@ export function OverviewView({ initial, initialError }: { initial: OpsOverview |
         <>
           <div className="mb-2 flex items-center gap-2 font-mono text-[12px] text-muted">
             <span>revenue</span>
-            <span className="rounded bg-raised px-1.5 py-0.5 text-[10px] text-muted">DiceDrop</span>
+            <span className="rounded-ctl bg-raised px-1.5 py-0.5 text-[10px] text-muted">DiceDrop</span>
           </div>
-          <section aria-label="Revenue" className="mb-5 flex flex-wrap gap-3">
+          <section aria-label="Revenue" className="mb-4 flex flex-wrap gap-3">
             <Tile label="Gross to date" value={money(Number(rev.all.gross))} />
             <Tile label="Credit sales" value={money(Number(rev.all.credit_sales))} />
             <Tile label="Card margin" value={money(Number(rev.all.card_margin))} />
@@ -140,9 +140,9 @@ export function OverviewView({ initial, initialError }: { initial: OpsOverview |
 
       <div className="mb-2 flex items-center gap-2 font-mono text-[12px] text-muted">
         <span>gift-card ledger</span>
-        <span className="rounded bg-raised px-1.5 py-0.5 text-[10px] text-muted">wiring next</span>
+        <span className="rounded-ctl bg-raised px-1.5 py-0.5 text-[10px] text-muted">wiring next</span>
       </div>
-      <section aria-label="Gift-card ledger" className="mb-5 flex flex-wrap gap-3">
+      <section aria-label="Gift-card ledger" className="mb-4 flex flex-wrap gap-3">
         <Tile label="Unused pool" value="—" hint="cards ready to load" />
         <Tile label="On-account bal." value="—" hint="redeemed, unspent" />
         <Tile label="Redeemed today" value="—" hint="cards loaded" />
@@ -150,16 +150,16 @@ export function OverviewView({ initial, initialError }: { initial: OpsOverview |
       </section>
 
       {prime ? (
-        <div className="mb-5">
+        <div className="mb-4">
           <Card title="prime ledger" right={<Badge>{prime.active_count} active</Badge>}>
-            <section aria-label="Prime totals" className="flex flex-wrap gap-3 px-5 pt-4">
+            <section aria-label="Prime totals" className="flex flex-wrap gap-3 px-4 pt-4">
               <Tile label="This month" value={money(prime.this_month_spend)} hint="Prime charges MTD" />
               <Tile label="All-time" value={money(prime.all_time_spend)} hint="total Prime paid" />
               <Tile label="Reserved now" value={money(prime.reserved_now)} hint="fenced for Prime" />
               <Tile label="On hold" value={money(prime.on_hold)} hint="trial holds, likely refunded" />
               <Tile label="Due in 7 days" value={money(prime.due_7d)} hint="upcoming renewals" />
             </section>
-            <div className="grid gap-5 px-5 pb-5 pt-4 lg:grid-cols-2">
+            <div className="grid gap-4 px-4 pb-5 pt-4 lg:grid-cols-2">
               <div>
                 <div className="mb-2 font-mono text-[11px] uppercase tracking-wide text-muted">Upcoming charges</div>
                 {prime.upcoming.length === 0 ? (
@@ -206,9 +206,9 @@ export function OverviewView({ initial, initialError }: { initial: OpsOverview |
         </div>
       ) : null}
 
-      <div className="mb-5">
+      <div className="mb-4">
         <Card title="orders.received, last 24 hours" right={<Badge>{o.received_24h}</Badge>}>
-          <div className="flex h-28 items-end gap-1 px-5 pb-3 pt-4" role="img" aria-label={`${o.received_24h} orders received in the last 24 hours`}>
+          <div className="flex h-28 items-end gap-1 px-4 pb-3 pt-4" role="img" aria-label={`${o.received_24h} orders received in the last 24 hours`}>
             {data.hourly.map((h) => (
               <div
                 key={h.hour}
@@ -218,17 +218,17 @@ export function OverviewView({ initial, initialError }: { initial: OpsOverview |
               />
             ))}
           </div>
-          <div className="flex justify-between px-5 pb-3 font-mono text-[11px] text-muted">
+          <div className="flex justify-between px-4 pb-3 font-mono text-[11px] text-muted">
             <span>24h ago</span>
             <span>now</span>
           </div>
         </Card>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         <Card title="who is ordering" right={<Badge>{data.clients.length}</Badge>}>
           {data.clients.length === 0 ? (
-            <div className="px-5 py-8 text-center font-mono text-[13px] text-muted">no clients yet. add one under clients.</div>
+            <div className="px-4 py-8 text-center font-mono text-[13px] text-muted">no clients yet. add one under clients.</div>
           ) : (
             <table className="w-full border-collapse">
               <thead>
@@ -262,10 +262,10 @@ export function OverviewView({ initial, initialError }: { initial: OpsOverview |
 
         <Card title="recent issues" right={<Badge>{o.issues}</Badge>}>
           {data.issues.length === 0 ? (
-            <div className="px-5 py-8 text-center font-mono text-[13px] text-muted">no open issues.</div>
+            <div className="px-4 py-8 text-center font-mono text-[13px] text-muted">no open issues.</div>
           ) : (
             data.issues.map((i) => (
-              <div key={i.id} className="flex items-start gap-3.5 border-b border-divider px-5 py-3 last:border-b-0">
+              <div key={i.id} className="flex items-start gap-3.5 border-b border-divider px-4 py-3 last:border-b-0">
                 <span className="mt-[7px]">
                   <Dot color="var(--st-issue-fg)" />
                 </span>

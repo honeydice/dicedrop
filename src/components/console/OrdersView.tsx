@@ -3,7 +3,7 @@
 import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { money, timeAgo } from '@/lib/format';
 import type { OpsOrder, OpsOrders, OrderStatus } from '@/lib/types';
-import { AccessHead, Badge, Card, CHIP, type ChipTone, ErrorNote, fieldSq, statusChipClasses } from './ui';
+import { AccessHead, Badge, Card, CHIP, type ChipTone, ErrorNote, fieldSq, statusChipClasses, btnAccentSq, btnRow, btnRowDanger, btnSq, btnText, tabBtn } from './ui';
 
 // Order statuses mapped onto the shared status palette (green/blue/amber/red/grey).
 const STATUS_TONE: Record<string, ChipTone> = {
@@ -66,7 +66,7 @@ const DS_TH_INNER =
   'block px-2.5 py-2 text-left text-[11px] font-bold text-soft bg-panel border-r border-line border-b border-edge shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]';
 const DS_TD = 'px-2.5 h-11 border-b border-line border-r border-divider text-[12px] align-middle';
 // Square, flat action button for the expanded detail panel.
-const DS_ACT = 'border border-edge bg-raised px-3 py-1.5 font-mono text-[12px] text-soft hover:text-fg disabled:cursor-not-allowed disabled:opacity-40';
+const DS_ACT = btnSq;
 
 /** Amazon's "I am human" box: nothing is wrong with the order, a person just has to tick it. Shown as HELP, and clients are not told. */
 function needsHelp(o: OpsOrder): boolean {
@@ -341,14 +341,14 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
       </AccessHead>
 
       {shot ? (
-        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 p-4 sm:p-10" onMouseDown={(e) => e.target === e.currentTarget && setShot(null)}>
-          <div role="dialog" aria-modal="true" aria-label={`Screenshot for ${shot.title}`} className="w-full max-w-5xl overflow-hidden rounded-2xl border border-line bg-panel">
-            <div className="flex items-center justify-between gap-3 border-b border-line bg-raised px-5 py-3">
+        <div className="dd-veil fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 p-4 sm:p-10" onMouseDown={(e) => e.target === e.currentTarget && setShot(null)}>
+          <div role="dialog" aria-modal="true" aria-label={`Screenshot for ${shot.title}`} className="w-full max-w-5xl overflow-hidden border border-line bg-panel">
+            <div className="flex items-center justify-between gap-3 border-b border-line bg-raised px-4 py-3">
               <div className="font-mono text-[13px] text-muted">
                 screenshot · {shot.title} · {new Date(shot.taken_at).toLocaleString()}
                 {shot.note ? ` · ${shot.note}` : ''}
               </div>
-              <button type="button" className="min-h-[44px] bg-transparent px-2 font-mono text-[13px] text-muted hover:text-fg" onClick={() => setShot(null)}>
+              <button type="button" className={btnText} onClick={() => setShot(null)}>
                 close
               </button>
             </div>
@@ -379,12 +379,12 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
               role="tab"
               aria-selected={selected}
               onClick={() => setTab(t.id)}
-              className="-mb-px inline-flex min-h-[44px] shrink-0 items-center gap-2 border-b-2 bg-transparent px-3 text-sm font-medium sm:px-3.5"
+              className={tabBtn}
               style={{ borderBottomColor: selected ? 'rgb(var(--accent))' : 'transparent', color: selected ? 'rgb(var(--strong))' : 'rgb(var(--muted))' }}
             >
               <span aria-hidden="true" className="inline-block h-2 w-2 rounded-full" style={{ background: t.dot }} />
               {t.label}
-              <span className="rounded-full bg-chip px-[7px] py-0.5 font-mono text-xs text-soft">{count}</span>
+              <span className="inline-flex min-w-[22px] items-center justify-center rounded-full bg-chip px-1.5 py-0.5 font-mono text-[11px] leading-none text-soft">{count}</span>
             </button>
           );
         })}
@@ -395,7 +395,7 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
           <button
             type="button"
             onClick={() => setShowHidden((v) => !v)}
-            className="min-h-[36px] rounded-lg border border-edge bg-raised px-3 font-mono text-[12px] text-soft"
+            className={btnSq}
           >
             {showHidden ? '← back to the queue' : `show hidden (${hiddenCount})`}
           </button>
@@ -549,7 +549,7 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                           setConfirmCancel('');
                           void act(o, a);
                         }}
-                        className={`mr-1 border bg-raised px-2 py-1 font-mono text-[11px] disabled:cursor-not-allowed disabled:opacity-40 ${a === 'cancel' ? 'border-dangerline text-bad' : 'border-edge text-soft hover:text-fg'}`}
+                        className={`mr-1 ${a === 'cancel' ? btnRowDanger : btnRow}`}
                       >
                         {a === 'cancel' && confirmCancel === o.id ? 'confirm' : a}
                       </button>
@@ -558,7 +558,7 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                     type="button"
                     onClick={() => setOpen(isOpen ? '' : o.id)}
                     aria-label={isOpen ? 'Collapse' : 'Expand'}
-                    className="border border-edge bg-raised px-2 py-1 font-mono text-[11px] text-muted hover:text-fg"
+                    className={btnRow}
                   >
                     {isOpen ? '▴' : '▾ open'}
                   </button>
@@ -718,13 +718,13 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                     {shotRetry[o.id] ? (
                       <span
                         className="basis-full font-mono text-[12px]"
-                        style={{ color: !shotRetry[o.id].done ? '#f59e0b' : shotRetry[o.id].ok ? 'var(--st-ordered-fg, #4ade80)' : '#ef4444' }}
+                        style={{ color: !shotRetry[o.id].done ? 'rgb(var(--warn))' : shotRetry[o.id].ok ? 'var(--st-ordered-fg)' : 'rgb(var(--bad))' }}
                       >
                         screenshot: {shotRetry[o.id].step}
                       </span>
                     ) : null}
                     {recheck[o.id] ? (
-                      <span className="basis-full font-mono text-[12px]" style={{ color: recheck[o.id].done ? 'var(--st-ordered-fg, #4ade80)' : '#f59e0b' }}>
+                      <span className="basis-full font-mono text-[12px]" style={{ color: recheck[o.id].done ? 'var(--st-ordered-fg)' : 'rgb(var(--warn))' }}>
                         recheck: {recheck[o.id].step}
                       </span>
                     ) : null}
@@ -734,7 +734,7 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
                         disabled={busy === o.id}
                         title="You fixed what was in the way (ticked the I am human box, answered Amazon, fixed the account). This puts the order straight back in line to be placed."
                         onClick={() => void act(o, 'retry')}
-                        className="border border-accent bg-accent px-3 py-1.5 font-mono text-[12px] text-onaccent hover:opacity-90 disabled:opacity-40"
+                        className={btnAccentSq}
                       >
                         fixed · continue
                       </button>
@@ -874,7 +874,7 @@ export function OrdersView({ initial, initialError }: { initial: OpsOrders | nul
         })}
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="px-5 py-12 text-center font-mono text-[13px] text-muted">
+                  <td colSpan={10} className="px-4 py-12 text-center font-mono text-[13px] text-muted">
                     {data.orders.length === 0 ? 'no orders yet. they appear here the moment a client sends one.' : 'no orders match.'}
                   </td>
                 </tr>
